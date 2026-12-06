@@ -312,6 +312,9 @@ public final class NightManager {
 		// скример: аниматроник дошёл до офиса, а дверь была открыта
 		if (guard != null) {
 			for (AnimatronicEntity e : entities.values()) {
+				if (e.isAlive() && e.isAtOffice() && e.retreatIfDoorBlocks(guard.blockPosition())) {
+					continue;
+				}
 				if (e.isAlive() && e.isAtOffice() && e.distanceToSqr(guard) < 36.0) {
 					scare(e);
 					return;
