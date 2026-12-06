@@ -267,7 +267,7 @@ public final class NightManager {
 			if (guard != null) guard.displayClientMessage(Component.literal("§cНет энергии для камер."), true);
 			return;
 		}
-		FnafData data = FnafData.get(guard.getServer());
+		FnafData data = FnafData.get(level.getServer());
 		if (data.cameras.isEmpty()) {
 			guard.displayClientMessage(Component.literal("§cКамеры не настроены. Используй /fnaf camera add."), true);
 			return;
@@ -332,7 +332,7 @@ public final class NightManager {
 			Vec3 point = origin.add(direction.scale(distance));
 			BlockPos pos = BlockPos.containing(point);
 			if (!placed.add(pos)) continue;
-			if (!level.isLoaded(pos)) break;
+			if (!level.hasChunkAt(pos)) break;
 			if (!level.isEmptyBlock(pos)) break;
 			BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 12);
 			level.setBlock(pos, light, 3);
