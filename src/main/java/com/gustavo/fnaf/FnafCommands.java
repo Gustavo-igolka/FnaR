@@ -30,6 +30,10 @@ public final class FnafCommands {
 				.then(Commands.literal("info").executes(c -> info(c.getSource())))
 				.then(Commands.literal("debug").executes(c -> debug(c.getSource())))
 				.then(Commands.literal("wand").executes(c -> wand(c.getSource())))
+				.then(Commands.literal("camera")
+						.then(Commands.literal("add").executes(c -> addCamera(c.getSource())))
+						.then(Commands.literal("clear").executes(c -> clearCameras(c.getSource())))
+						.then(Commands.literal("list").executes(c -> listCameras(c.getSource()))))
 				.then(Commands.literal("hour")
 						.then(Commands.argument("seconds", IntegerArgumentType.integer(5, 600))
 								.executes(c -> {
@@ -52,6 +56,40 @@ public final class FnafCommands {
 								.executes(c -> clear(c, 1))
 								.then(Commands.argument("route", IntegerArgumentType.integer(1, 9))
 										.executes(c -> clear(c, IntegerArgumentType.getInteger(c, "route")))))));
+	}
+
+	private static int addCamera(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer p = src.getPlayerOrException();
+		FnafData data = FnafData.get(src.getServer());
+		data.cameras.add(new FnafData.CameraPoint(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()));
+		data.setDirty();
+		int number = data.cameras.size();
+		src.sendSuccess(() -> Component.literal("Точка камеры " + number + " сохранена в вашей позиции и направлении взгляда."), true);
+		return 1;
+	}
+
+	private static int clearCameras(CommandSourceStack src) {
+		FnafData data = FnafData.get(src.getServer());
+		int count = data.cameras.size();
+		data.cameras.clear();
+		data.setDirty();
+		src.sendSuccess(() -> Component.literal("Удалено точек камер: " + count), true);
+		return 1;
+	}
+
+	private static int listCameras(CommandSourceStack src) {
+		FnafData data = FnafData.get(src.getServer());
+		if (data.cameras.isEmpty()) {
+			src.sendFailure(Component.literal("Точки камер не заданы. Используй /fnaf camera add."));
+			return 0;
+		}
+		for (int i = 0; i < data.cameras.size(); i++) {
+			FnafData.CameraPoint p = data.cameras.get(i);
+			String line = "Камера " + (i + 1) + ": " + String.format(java.util.Locale.ROOT,
+					"%.1f %.1f %.1f (yaw %.1f, pitch %.1f)", p.x(), p.y(), p.z(), p.yaw(), p.pitch());
+			src.sendSuccess(() -> Component.literal(line), false);
+		}
+		return data.cameras.size();
 	}
 
 	private static Animatronic parse(CommandContext<CommandSourceStack> c) {
