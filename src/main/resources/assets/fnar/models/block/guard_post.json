@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": { "bottom": "fnar:block/guard_post", "top": "fnar:block/guard_post", "side": "fnar:block/guard_post" }
+}

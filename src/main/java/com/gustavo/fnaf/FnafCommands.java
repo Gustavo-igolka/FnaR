@@ -30,6 +30,14 @@ public final class FnafCommands {
 				.then(Commands.literal("info").executes(c -> info(c.getSource())))
 				.then(Commands.literal("debug").executes(c -> debug(c.getSource())))
 				.then(Commands.literal("wand").executes(c -> wand(c.getSource())))
+				.then(Commands.literal("hour")
+						.then(Commands.argument("seconds", IntegerArgumentType.integer(5, 600))
+								.executes(c -> {
+									int sec = IntegerArgumentType.getInteger(c, "seconds");
+									NightManager.setHourSeconds(sec);
+									c.getSource().sendSuccess(() -> Component.literal("Один игровой час = " + sec + " с (ночь = " + sec * 6 + " с)"), true);
+									return 1;
+								})))
 				.then(Commands.literal("ai")
 						.then(Commands.argument("name", StringArgumentType.word()).suggests(NAMES)
 								.then(Commands.argument("value", IntegerArgumentType.integer(1, 20))
@@ -55,7 +63,7 @@ public final class FnafCommands {
 	}
 
 	private static int start(CommandSourceStack src) {
-		List<Animatronic> missing = NightManager.start(src.getLevel());
+		List<Animatronic> missing = NightManager.start(src.getLevel(), null, null);
 		src.sendSuccess(() -> Component.literal("Ночь началась."), true);
 		if (!missing.isEmpty()) {
 			StringBuilder sb = new StringBuilder("Нет маршрута (нужно минимум 2 точки): ");

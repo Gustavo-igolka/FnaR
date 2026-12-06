@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "open=false": { "model": "fnar:block/left_door_closed" },
+    "open=true": { "model": "fnar:block/door_open" }
+  }
+}

@@ -11,6 +11,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.Path;
 
 /**
  * Аниматроник. Сам ходит по маршруту (список точек-камер) через навигацию Minecraft.
@@ -69,19 +70,22 @@ public class AnimatronicEntity extends PathfinderMob {
 		this.target = route.isEmpty() ? null : route.get(0);
 	}
 
-	/** Выпала рулетка: делаем шаг. */
+	/** Можно ли сейчас дойти до точки (закрытая дверь на пути = нельзя). */
+	private boolean canReach(BlockPos p) {
+		Path path = getNavigation().createPath(p, 0);
+		return path != null && path.canReach();
+	}
+
+	/** Выпала рулетка: делаем шаг, если путь свободен. */
 	public void onRouletteHit() {
 		if (route.size() < 2) return;
 
 		if (kind == Animatronic.FOXY) {
 			if (running || index >= route.size() - 1) return;
 			foxyPhase++;
-			if (foxyPhase >= FOXY_RUN_PHASE) {
-				running = true;
-				stepTo(1);
-			}
+			if (foxyPhase >= FOXY_RUN_PHASE) running = true; // дальше бежит сам в tick()
 		} else {
-			if (index < route.size() - 1) stepTo(index + 1);
+			if (index < route.size() - 1 && canReach(route.get(index + 1))) stepTo(index + 1);
 		}
 	}
 
@@ -105,9 +109,9 @@ public class AnimatronicEntity extends PathfinderMob {
 		double d = distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
 		if (d < 2.25) {
 			stuck = 0;
-			// Фокси бежит по точкам подряд без рулетки
+			// Фокси бежит по точкам подряд без рулетки, но закрытая дверь его останавливает
 			if (running && index < route.size() - 1) {
-				stepTo(index + 1);
+				if (canReach(route.get(index + 1))) stepTo(index + 1);
 				return;
 			}
 			if (index >= route.size() - 1 && !announcedOffice) {
@@ -121,12 +125,12 @@ public class AnimatronicEntity extends PathfinderMob {
 			return;
 		}
 
-		if (getNavigation().isDone()) navigate();
+		if (tickCount % 10 == 0 && getNavigation().isDone()) navigate();
 
-		// Если застрял, переносим на точку
+		// Застрял в углу: переносим на точку, но только если путь реально есть (двери не обойти)
 		if (++stuck > 200) {
 			stuck = 0;
-			teleportTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+			if (canReach(target)) teleportTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
 		}
 	}
 

@@ -4,6 +4,11 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import com.gustavo.fnaf.net.ActionPayload;
+import com.gustavo.fnaf.net.GuardStatePayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -18,6 +23,11 @@ public class FnaR implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModRegistry.init();
+		PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(GuardStatePayload.TYPE, GuardStatePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
+				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> FnafCommands.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(NightManager::tick);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> NightManager.reset());

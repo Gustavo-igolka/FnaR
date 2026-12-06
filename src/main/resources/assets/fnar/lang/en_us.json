@@ -1,5 +1,8 @@
 {
   "item.fnar.route_wand": "Route Wand",
+  "block.fnar.guard_post": "Guard Post",
+  "block.fnar.left_door": "Left Office Door",
+  "block.fnar.right_door": "Right Office Door",
   "entity.fnar.bonnie": "Bonnie",
   "entity.fnar.chica": "Chica",
   "entity.fnar.freddy": "Freddy",

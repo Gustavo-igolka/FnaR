@@ -1,5 +1,8 @@
 {
   "item.fnar.route_wand": "Жезл маршрутов",
+  "block.fnar.guard_post": "Пост охранника",
+  "block.fnar.left_door": "Левая дверь офиса",
+  "block.fnar.right_door": "Правая дверь офиса",
   "entity.fnar.bonnie": "Бонни",
   "entity.fnar.chica": "Чика",
   "entity.fnar.freddy": "Фредди",
