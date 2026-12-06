@@ -82,6 +82,39 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The mask response and delayed disappearance should be handled as a timed encounter.
   - The exact encounter duration and the consequence of failing to equip the mask are not yet specified.
 
+### Withered Chica
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Ventilation, Office, Mask-based
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Withered Chica crawls through the ventilation network toward the office.
+  2. The player can influence her movement with the audio lure.
+  3. When she enters the office, the player has a limited amount of time to put on the mask.
+  4. If the player puts on the mask in time, Withered Chica leaves.
+- **Implementation notes:**
+  - Uses the shared ventilation network and office ventilation entrances.
+  - The audio lure can attract or repel her; the exact response direction and effectiveness are not yet specified.
+  - The exact office response timer is not yet specified.
+
+### Toy Bonnie
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Ventilation, Office, Mask-based, Audio
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Toy Bonnie crawls through the ventilation network toward the office.
+  2. The audio lure has less influence on him than it has on Withered Chica.
+  3. When he enters the office, the player has less time to put on the mask than with Withered Chica.
+  4. Toy Bonnie is louder than Withered Chica.
+  5. Toy Bonnie speaks phrases that are displayed to the player as subtitles.
+- **Implementation notes:**
+  - Uses the shared ventilation network and office ventilation entrances.
+  - His reduced susceptibility to the audio lure and shorter mask-response timer distinguish him from Withered Chica.
+  - The exact audio-lure effectiveness, office response timer, voice lines, and subtitle presentation are not yet specified.
+
 ### Shadow Freddy
 
 - **First appearance:** Five Nights at Freddy's 2 (2014)
