@@ -187,6 +187,21 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ---
 
+### Mangle
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Cameras, Tablet, Office (lethal camera-staring encounter)
+- **Status:** Planned
+- **AI difficulty affects:** Appearance frequency and kill timer.
+- **Mechanics:**
+  1. When the player opens the tablet, Mangle may appear on one of the cameras and obstruct the camera view.
+  2. If the player keeps watching the camera occupied by Mangle for too long, Mangle kills the player.
+  3. Closing the tablet or switching to another camera resets the kill timer.
+  4. Higher AI difficulty increases Mangle's appearance frequency and changes the time required to kill the player.
+- **Implementation notes:**
+  - The kill timer is specific to the currently viewed camera encounter and must reset when the player closes the tablet or changes cameras.
+  - The exact appearance probabilities by AI level and kill-timer durations by AI level are not yet specified.
+
 ## Shared mechanics
 
 ### Front-window queue
@@ -271,4 +286,5 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Withered Chica's exact audio-lure response and office mask-response timer.
 - Toy Bonnie's exact audio-lure effectiveness, office mask-response timer, voice lines, and subtitle presentation.
 - Shadow Bonnie's exact appearance conditions, manifestation duration by AI level, lethal visibility threshold, and flashlight targeting/illumination requirements.
+- Mangle's exact appearance probabilities by AI level and kill-timer durations by AI level.
 - What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
