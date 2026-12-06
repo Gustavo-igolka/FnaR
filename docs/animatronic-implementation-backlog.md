@@ -285,6 +285,24 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - Reaching the office is an unavoidable lethal outcome; no defensive action can stop Springtrap at that point.
   - The exact route/pathfinding rules, lure availability and cooldown, time spent at the lure location, and AI scaling are not yet specified.
 
+
+### Phantom Animatronics
+
+- **First appearance:** Five Nights at Freddy's 3 (2015)
+- **Categories:** Cameras, Tablet, Camera light, Non-lethal
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. A phantom can appear on a camera while the player is using the camera system.
+  2. If the player watches the phantom for too long, it attacks and forcibly pulls the player out of the camera interface.
+  3. The player can make the phantom disappear by turning on the light on that camera and shining it on the phantom.
+  4. Phantom attacks cannot kill the player.
+- **Implementation notes:**
+  - All FNaF 3 phantom characters are represented by this single combined animatronic entry; they are not separate roster entries.
+  - The attack is a non-lethal camera-disruption effect that forcibly exits the camera interface.
+  - The camera light must be directed at the phantom to make it disappear.
+  - The exact appearance conditions, time required before an attack, AI scaling, and camera-light duration/effect rules are not yet specified.
+
 ## Shared mechanics
 
 ### Front-window queue
