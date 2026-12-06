@@ -52,6 +52,7 @@ public final class NightManager {
 	private static boolean mask = false;
 	private static boolean cameras = false;
 	private static boolean flashlight = false;
+	private static double power = 100.0;
 	private static int nightTicks = 0;
 	private static int hourSeconds = 60;
 
@@ -65,6 +66,7 @@ public final class NightManager {
 	public static boolean isMaskOn() { return mask; }
 	public static boolean isCamerasOn() { return cameras; }
 	public static boolean isFlashlightOn() { return flashlight; }
+	public static double getPower() { return power; }
 	public static ServerPlayer getGuard() { return guard; }
 
 	public static void setHourSeconds(int s) { hourSeconds = s; }
@@ -110,11 +112,12 @@ public final class NightManager {
 		mask = false;
 		cameras = false;
 		flashlight = false;
+		power = 100.0;
 		nightTicks = 0;
 
 		if (guard != null && post != null) {
 			gx = post.getX() + 0.5;
-			gy = post.getY() + 0.5;
+			gy = post.getY() + 0.15;
 			gz = post.getZ() + 0.5;
 			setDoors(true, true);
 			setDoors(false, true);
@@ -195,8 +198,8 @@ public final class NightManager {
 		switch (action) {
 			case 0 -> toggleDoor(true);
 			case 1 -> toggleDoor(false);
-			case 2 -> mask = !mask;
-			case 3 -> cameras = !cameras;
+			case 2 -> { mask = !mask; if (mask) cameras = false; }
+			case 3 -> { cameras = !cameras; if (cameras) mask = false; }
 			case 4 -> flashlight = !flashlight;
 			default -> { }
 		}
@@ -227,6 +230,25 @@ public final class NightManager {
 		}
 	}
 
+	/** Общий заряд: закрытые двери, камеры и фонарик расходуют энергию. */
+	private static void tickPower() {
+		double drainPerSecond = (flashlight ? 0.8 : 0.0)
+				+ (cameras ? 0.35 : 0.0)
+				+ (!leftOpen ? 0.15 : 0.0)
+				+ (!rightOpen ? 0.15 : 0.0);
+		if (drainPerSecond <= 0.0 || power <= 0.0) return;
+		power = Math.max(0.0, power - drainPerSecond / 20.0);
+		if (power <= 0.0) {
+			flashlight = false;
+			cameras = false;
+			leftOpen = true;
+			rightOpen = true;
+			setDoors(true, true);
+			setDoors(false, true);
+			if (guard != null) guard.displayClientMessage(Component.literal("§cЭнергия закончилась! Двери открыты, электричество отключено."), true);
+		}
+	}
+
 	private static void showStatus() {
 		int hour = Math.min(5, nightTicks / (hourSeconds * 20));
 		String time = hour == 0 ? "12 AM" : hour + " AM";
@@ -235,7 +257,8 @@ public final class NightManager {
 				+ "  §7[D] Прав: " + (rightOpen ? "§aоткр" : "§cзакр")
 				+ "  §7[W] Маска: " + (mask ? "§aвкл" : "§8выкл")
 				+ "  §7[S] Кам: " + (cameras ? "§aвкл" : "§8выкл")
-				+ "  §7[Z] Фонарь: " + (flashlight ? "§aвкл" : "§8выкл");
+				+ "  §7[Z] Фонарь: " + (flashlight ? "§aвкл" : "§8выкл")
+				+ "  §7Энергия: " + String.format(java.util.Locale.ROOT, "%.1f%%", power);
 		guard.displayClientMessage(Component.literal(text), true);
 	}
 
@@ -284,6 +307,7 @@ public final class NightManager {
 			}
 			nightTicks++;
 			lockGuard();
+			tickPower();
 			if (nightTicks % 5 == 0) showStatus();
 			if (nightTicks >= 6 * hourSeconds * 20) {
 				win();
