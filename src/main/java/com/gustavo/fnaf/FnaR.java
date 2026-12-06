@@ -1,0 +1,31 @@
+package com.gustavo.fnaf;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
+import net.minecraft.resources.ResourceLocation;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class FnaR implements ModInitializer {
+	public static final String MOD_ID = "fnar";
+
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	@Override
+	public void onInitialize() {
+		ModRegistry.init();
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> FnafCommands.register(dispatcher));
+		ServerTickEvents.END_SERVER_TICK.register(NightManager::tick);
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> NightManager.reset());
+
+		LOGGER.info("FNAF mod loaded");
+	}
+
+	public static ResourceLocation id(String path) {
+		return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+	}
+}

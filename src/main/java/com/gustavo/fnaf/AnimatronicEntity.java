@@ -1,0 +1,142 @@
+package com.gustavo.fnaf;
+
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
+
+/**
+ * Аниматроник. Сам ходит по маршруту (список точек-камер) через навигацию Minecraft.
+ * Шаг по рулетке запускает NightManager через {@link #onRouletteHit()}.
+ */
+public class AnimatronicEntity extends PathfinderMob {
+	/** Фазы Фокси: 0 стоит, 1 выглядывает, 2 готовится, потом бежит. */
+	public static final int FOXY_RUN_PHASE = 3;
+
+	private final Animatronic kind;
+	private List<BlockPos> route = List.of();
+	private int index = 0;
+	private int foxyPhase = 0;
+	private boolean running = false;
+	private boolean announcedOffice = false;
+	private BlockPos target = null;
+	private int stuck = 0;
+
+	public AnimatronicEntity(EntityType<? extends PathfinderMob> type, Level level, Animatronic kind) {
+		super(type, level);
+		this.kind = kind;
+		this.setInvulnerable(true);
+		this.setPersistenceRequired();
+	}
+
+	public static AttributeSupplier.Builder createAttributes() {
+		return Mob.createMobAttributes()
+				.add(Attributes.MAX_HEALTH, 40.0)
+				.add(Attributes.MOVEMENT_SPEED, 0.28)
+				.add(Attributes.FOLLOW_RANGE, 64.0);
+	}
+
+	public Animatronic getKind() {
+		return kind;
+	}
+
+	public int getRouteIndex() {
+		return index;
+	}
+
+	public int getFoxyPhase() {
+		return foxyPhase;
+	}
+
+	public boolean isAtOffice() {
+		return !route.isEmpty() && index >= route.size() - 1 && target != null
+				&& distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
+	}
+
+	public void setRoute(List<BlockPos> newRoute) {
+		this.route = List.copyOf(newRoute);
+		this.index = 0;
+		this.foxyPhase = 0;
+		this.running = false;
+		this.announcedOffice = false;
+		this.target = route.isEmpty() ? null : route.get(0);
+	}
+
+	/** Выпала рулетка: делаем шаг. */
+	public void onRouletteHit() {
+		if (route.size() < 2) return;
+
+		if (kind == Animatronic.FOXY) {
+			if (running || index >= route.size() - 1) return;
+			foxyPhase++;
+			if (foxyPhase >= FOXY_RUN_PHASE) {
+				running = true;
+				stepTo(1);
+			}
+		} else {
+			if (index < route.size() - 1) stepTo(index + 1);
+		}
+	}
+
+	private void stepTo(int newIndex) {
+		index = newIndex;
+		target = route.get(index);
+		stuck = 0;
+		navigate();
+	}
+
+	private void navigate() {
+		if (target == null) return;
+		getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, running ? 1.7 : 1.0);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level().isClientSide || target == null) return;
+
+		double d = distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+		if (d < 2.25) {
+			stuck = 0;
+			// Фокси бежит по точкам подряд без рулетки
+			if (running && index < route.size() - 1) {
+				stepTo(index + 1);
+				return;
+			}
+			if (index >= route.size() - 1 && !announcedOffice) {
+				announcedOffice = true;
+				for (ServerPlayer p : ((net.minecraft.server.level.ServerLevel) level()).players()) {
+					if (p.distanceToSqr(this) < 40 * 40) {
+						p.displayClientMessage(Component.literal("§c" + kind.title + " у офиса!"), true);
+					}
+				}
+			}
+			return;
+		}
+
+		if (getNavigation().isDone()) navigate();
+
+		// Если застрял, переносим на точку
+		if (++stuck > 200) {
+			stuck = 0;
+			teleportTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+		}
+	}
+
+	@Override
+	public boolean removeWhenFarAway(double distanceSquared) {
+		return false;
+	}
+
+	/** Аниматроники не сохраняются в мире: каждую ночь создаются заново. */
+	public boolean shouldBeSaved() {
+		return false;
+	}
+}

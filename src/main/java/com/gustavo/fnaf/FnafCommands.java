@@ -1,0 +1,132 @@
+package com.gustavo.fnaf;
+
+import java.util.List;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+public final class FnafCommands {
+	private static final SuggestionProvider<CommandSourceStack> NAMES = (ctx, builder) ->
+			SharedSuggestionProvider.suggest(List.of("bonnie", "chica", "freddy", "foxy"), builder);
+
+	private FnafCommands() {}
+
+	public static void register(CommandDispatcher<CommandSourceStack> d) {
+		d.register(Commands.literal("fnaf")
+				.requires(s -> s.hasPermission(2))
+				.then(Commands.literal("start").executes(c -> start(c.getSource())))
+				.then(Commands.literal("stop").executes(c -> stop(c.getSource())))
+				.then(Commands.literal("info").executes(c -> info(c.getSource())))
+				.then(Commands.literal("debug").executes(c -> debug(c.getSource())))
+				.then(Commands.literal("wand").executes(c -> wand(c.getSource())))
+				.then(Commands.literal("ai")
+						.then(Commands.argument("name", StringArgumentType.word()).suggests(NAMES)
+								.then(Commands.argument("value", IntegerArgumentType.integer(1, 20))
+										.executes(c -> setAi(c, IntegerArgumentType.getInteger(c, "value"))))))
+				.then(Commands.literal("select")
+						.then(Commands.argument("name", StringArgumentType.word()).suggests(NAMES)
+								.executes(c -> select(c, 1))
+								.then(Commands.argument("route", IntegerArgumentType.integer(1, 9))
+										.executes(c -> select(c, IntegerArgumentType.getInteger(c, "route"))))))
+				.then(Commands.literal("clear")
+						.then(Commands.argument("name", StringArgumentType.word()).suggests(NAMES)
+								.executes(c -> clear(c, 1))
+								.then(Commands.argument("route", IntegerArgumentType.integer(1, 9))
+										.executes(c -> clear(c, IntegerArgumentType.getInteger(c, "route")))))));
+	}
+
+	private static Animatronic parse(CommandContext<CommandSourceStack> c) {
+		Animatronic a = Animatronic.byId(StringArgumentType.getString(c, "name"));
+		if (a == null) {
+			c.getSource().sendFailure(Component.literal("Неизвестный аниматроник. Есть: bonnie, chica, freddy, foxy"));
+		}
+		return a;
+	}
+
+	private static int start(CommandSourceStack src) {
+		List<Animatronic> missing = NightManager.start(src.getLevel());
+		src.sendSuccess(() -> Component.literal("Ночь началась."), true);
+		if (!missing.isEmpty()) {
+			StringBuilder sb = new StringBuilder("Нет маршрута (нужно минимум 2 точки): ");
+			for (Animatronic a : missing) sb.append(a.title).append(" ");
+			src.sendFailure(Component.literal(sb.toString()));
+		}
+		return 1;
+	}
+
+	private static int stop(CommandSourceStack src) {
+		NightManager.stop();
+		src.sendSuccess(() -> Component.literal("Ночь остановлена."), true);
+		return 1;
+	}
+
+	private static int debug(CommandSourceStack src) {
+		boolean on = NightManager.toggleDebug();
+		src.sendSuccess(() -> Component.literal("Отладка рулетки: " + (on ? "включена" : "выключена")), false);
+		return 1;
+	}
+
+	private static int wand(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer p = src.getPlayerOrException();
+		p.getInventory().add(new ItemStack(ModRegistry.ROUTE_WAND));
+		return 1;
+	}
+
+	private static int setAi(CommandContext<CommandSourceStack> c, int value) {
+		Animatronic a = parse(c);
+		if (a == null) return 0;
+		FnafData.get(c.getSource().getServer()).setAi(a, value);
+		c.getSource().sendSuccess(() -> Component.literal(a.title + ": интеллект " + value + " (шанс " + value + " из 20)"), true);
+		return 1;
+	}
+
+	private static int select(CommandContext<CommandSourceStack> c, int route) throws CommandSyntaxException {
+		Animatronic a = parse(c);
+		if (a == null) return 0;
+		int n = a == Animatronic.FREDDY ? route : 1;
+		ServerPlayer p = c.getSource().getPlayerOrException();
+		NightManager.select(p.getUUID(), new NightManager.Selection(a, n));
+		c.getSource().sendSuccess(() -> Component.literal("Выбран: " + a.title
+				+ (a == Animatronic.FREDDY ? ", маршрут " + n : "") + ". Теперь жезлом ставь точки."), false);
+		return 1;
+	}
+
+	private static int clear(CommandContext<CommandSourceStack> c, int route) {
+		Animatronic a = parse(c);
+		if (a == null) return 0;
+		FnafData data = FnafData.get(c.getSource().getServer());
+		data.routeMutable(a.routeKey(route)).clear();
+		c.getSource().sendSuccess(() -> Component.literal("Маршрут очищен: " + a.title), true);
+		return 1;
+	}
+
+	private static int info(CommandSourceStack src) {
+		FnafData data = FnafData.get(src.getServer());
+		for (Animatronic a : Animatronic.values()) {
+			StringBuilder sb = new StringBuilder(a.title + ": ИИ " + data.getAi(a) + ", интервал " + (a.intervalTicks / 20) + " с, точек: ");
+			int max = a == Animatronic.FREDDY ? 9 : 1;
+			boolean first = true;
+			for (int n = 1; n <= max; n++) {
+				int size = data.route(a.routeKey(n)).size();
+				if (size == 0 && n > 1) continue;
+				if (!first) sb.append(" / ");
+				sb.append(size);
+				first = false;
+			}
+			String line = sb.toString();
+			src.sendSuccess(() -> Component.literal(line), false);
+		}
+		return 1;
+	}
+}
