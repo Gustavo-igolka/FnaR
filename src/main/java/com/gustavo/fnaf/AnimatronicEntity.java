@@ -11,6 +11,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 
 /**
@@ -28,6 +29,8 @@ public class AnimatronicEntity extends PathfinderMob {
 	private boolean running = false;
 	private boolean announcedOffice = false;
 	private BlockPos target = null;
+	/** Конечная точка офиса (позиция охранника), после последней точки маршрута. */
+	private BlockPos officeTarget = null;
 	private int stuck = 0;
 
 	public AnimatronicEntity(EntityType<? extends PathfinderMob> type, Level level, Animatronic kind) {
@@ -57,8 +60,17 @@ public class AnimatronicEntity extends PathfinderMob {
 	}
 
 	public boolean isAtOffice() {
-		return !route.isEmpty() && index >= route.size() - 1 && target != null
-				&& distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
+		if (route.isEmpty() || index < route.size() - 1 || target == null) return false;
+		if (officeTarget == null) {
+			return distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
+		}
+		return target.equals(officeTarget)
+				&& distanceToSqr(officeTarget.getX() + 0.5, officeTarget.getY() + 0.5, officeTarget.getZ() + 0.5) < 2.25;
+	}
+
+	/** Задаёт позицию охранника как отдельную конечную точку за последней точкой маршрута. */
+	public void setOfficePoint(BlockPos point) {
+		this.officeTarget = point == null ? null : point.immutable();
 	}
 
 	public void setRoute(List<BlockPos> newRoute) {
@@ -76,6 +88,60 @@ public class AnimatronicEntity extends PathfinderMob {
 		return path != null && path.canReach();
 	}
 
+	/** Проверяет, пересекает ли отрезок между двумя заданными точками закрытую дверь офиса. */
+	private boolean hasClosedDoorBetween(BlockPos start, BlockPos destination) {
+		double x1 = start.getX() + 0.5;
+		double y1 = start.getY() + 0.5;
+		double z1 = start.getZ() + 0.5;
+		double x2 = destination.getX() + 0.5;
+		double y2 = destination.getY() + 0.5;
+		double z2 = destination.getZ() + 0.5;
+		double dx = x2 - x1;
+		double dy = y2 - y1;
+		double dz = z2 - z1;
+		double lengthSq = dx * dx + dy * dy + dz * dz;
+		if (lengthSq < 1.0E-6) return false;
+
+		int minX = Math.min(BlockPos.containing(x1, y1, z1).getX(), destination.getX()) - 1;
+		int minY = Math.min(BlockPos.containing(x1, y1, z1).getY(), destination.getY()) - 1;
+		int minZ = Math.min(BlockPos.containing(x1, y1, z1).getZ(), destination.getZ()) - 1;
+		int maxX = Math.max(BlockPos.containing(x1, y1, z1).getX(), destination.getX()) + 1;
+		int maxY = Math.max(BlockPos.containing(x1, y1, z1).getY(), destination.getY()) + 1;
+		int maxZ = Math.max(BlockPos.containing(x1, y1, z1).getZ(), destination.getZ()) + 1;
+
+		for (BlockPos pos : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
+			BlockState state = level().getBlockState(pos);
+			if (!(state.getBlock() instanceof OfficeDoorBlock)
+					|| state.getValue(OfficeDoorBlock.OPEN)) continue;
+
+			double px = pos.getX() + 0.5 - x1;
+			double py = pos.getY() + 0.5 - y1;
+			double pz = pos.getZ() + 0.5 - z1;
+			double t = Math.max(0.0, Math.min(1.0, (px * dx + py * dy + pz * dz) / lengthSq));
+			double ex = x1 + t * dx;
+			double ey = y1 + t * dy;
+			double ez = z1 + t * dz;
+			double ddx = pos.getX() + 0.5 - ex;
+			double ddy = pos.getY() + 0.5 - ey;
+			double ddz = pos.getZ() + 0.5 - ez;
+			if (ddx * ddx + ddy * ddy + ddz * ddz <= 1.0) return true;
+		}
+		return false;
+	}
+
+	/** Дверной аниматроник отступает к началу маршрута; Фокси теряет весь прогресс фазы. */
+	private void retreatToStart() {
+		if (!kind.doorBased || route.isEmpty()) return;
+		getNavigation().stop();
+		index = 0;
+		target = route.get(0);
+		foxyPhase = 0;
+		running = false;
+		announcedOffice = false;
+		stuck = 0;
+		navigate();
+	}
+
 	/** Выпала рулетка: делаем шаг, если путь свободен. */
 	public void onRouletteHit() {
 		if (route.size() < 2) return;
@@ -84,8 +150,11 @@ public class AnimatronicEntity extends PathfinderMob {
 			if (running || index >= route.size() - 1) return;
 			foxyPhase++;
 			if (foxyPhase >= FOXY_RUN_PHASE) running = true; // дальше бежит сам в tick()
-		} else {
-			if (index < route.size() - 1 && canReach(route.get(index + 1))) stepTo(index + 1);
+		} else if (index < route.size() - 1) {
+			BlockPos next = route.get(index + 1);
+			if (canReach(next)) {
+				stepTo(index + 1);
+			}
 		}
 	}
 
@@ -98,7 +167,8 @@ public class AnimatronicEntity extends PathfinderMob {
 
 	private void navigate() {
 		if (target == null) return;
-		getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, running ? 1.7 : 1.0);
+		double y = target.equals(officeTarget) ? target.getY() + 0.5 : target.getY();
+		getNavigation().moveTo(target.getX() + 0.5, y, target.getZ() + 0.5, running ? 1.7 : 1.0);
 	}
 
 	@Override
@@ -106,12 +176,36 @@ public class AnimatronicEntity extends PathfinderMob {
 		super.tick();
 		if (level().isClientSide || target == null) return;
 
-		double d = distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+		// Если дверь закрыли уже во время движения, не оставляем аниматроника у неё.
+		// Проверяем именно последний отрезок: от последней точки маршрута до охранника.
+		// Проверка выполняется и во время движения, чтобы закрытие двери не позволило обойти её.
+		if (kind.doorBased && officeTarget != null && index >= route.size() - 1
+				&& target.equals(officeTarget)
+				&& hasClosedDoorBetween(route.get(route.size() - 1), officeTarget)) {
+			retreatToStart();
+			return;
+		}
+
+		double targetY = target.equals(officeTarget) ? target.getY() + 0.5 : target.getY();
+		double d = distanceToSqr(target.getX() + 0.5, targetY, target.getZ() + 0.5);
 		if (d < 2.25) {
 			stuck = 0;
-			// Фокси бежит по точкам подряд без рулетки, но закрытая дверь его останавливает
+			// Фокси бежит по точкам подряд без рулетки; закрытая дверь возвращает его к первой фазе.
 			if (running && index < route.size() - 1) {
-				if (canReach(route.get(index + 1))) stepTo(index + 1);
+				BlockPos next = route.get(index + 1);
+				if (canReach(next)) {
+					stepTo(index + 1);
+				}
+				return;
+			}
+			if (index >= route.size() - 1 && officeTarget != null && !target.equals(officeTarget)) {
+				// Последняя точка маршрута достигнута: теперь идём к позиции охранника.
+				if (kind.doorBased && hasClosedDoorBetween(route.get(route.size() - 1), officeTarget)) {
+					retreatToStart();
+					return;
+				}
+				target = officeTarget;
+				navigate();
 				return;
 			}
 			if (index >= route.size() - 1 && !announcedOffice) {

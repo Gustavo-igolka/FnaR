@@ -137,6 +137,7 @@ public final class NightManager {
 			BlockPos p = route.get(0);
 			e.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0.0F, 0.0F);
 			e.setRoute(route);
+			if (postPos != null) e.setOfficePoint(postPos);
 			lvl.addFreshEntity(e);
 			entities.put(a, e);
 			timers.put(a, 0);
