@@ -101,6 +101,34 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - It must prevent two window animatronics from occupying the window simultaneously.
   - Queue ordering, duplicate requests, cancellation, and priority rules have not yet been specified.
 
+### Ventilation network and office entrances
+
+- **Status:** Planned
+- **Purpose:** A separate movement route and tactical system for animatronics that use the ventilation.
+- **Tablet interface:**
+  - While the tablet is open, pressing **Q** switches to the ventilation panel.
+  - The panel displays a top-down map of the ventilation network.
+  - Animatronics are represented by icons showing their current grid cells.
+- **Network layout:**
+  - The map is a grid of **5 columns × 3 rows** (15 cells total).
+  - Animatronics enter the network from the **top edge** of the map.
+  - Two office exits are on the **bottom edge**, one at the left side and one at the right side.
+  - Animatronics move through the grid cells toward the office exits.
+- **Physical office connection:**
+  - The office has two visible ventilation openings, corresponding to the left and right exits on the map.
+  - When an animatronic reaches an exit, it can appear in the corresponding physical office ventilation opening; its map position and office presence must remain synchronized.
+- **No shutters:** The ventilation openings do not have closing shutters or doors.
+- **Ventilation tools:**
+  - The player can select a cell or area on the map and use tools there.
+  - One planned tool is an **audio lure**. It affects animatronics within its radius and can attract or repel them.
+  - The response to the audio lure is animatronic-specific: an animatronic may approach the sound, move away from it, or ignore it.
+  - The audio lure changes an animatronic's movement target/behavior; it does not teleport the animatronic.
+- **Implementation notes:**
+  - Treat the ventilation grid, movement/pathfinding, tablet map, and ventilation tools as separate but connected systems.
+  - The two bottom exits must map to the two physical office openings.
+  - Ventilation movement is automatic; tools influence movement rather than allowing the player to move animatronics manually.
+  - Exact movement speed, route-selection rules, audio-lure radius/duration/cooldown, and each animatronic's response are not yet specified.
+
 ---
 
 ## Design decisions still open
@@ -114,3 +142,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Withered Bonnie's exact consequence for failing to equip the mask.
 - Front-window queue ordering and whether any animatronic can have priority.
 - Whether window requests should expire or be cancelled when their requesting animatronic is no longer eligible to appear.
+- Ventilation movement speed and route-selection/pathfinding rules.
+- Audio lure radius, duration, cooldown, and any resource cost.
+- Which animatronics are attracted to, repelled by, or unaffected by the audio lure.
+- What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
