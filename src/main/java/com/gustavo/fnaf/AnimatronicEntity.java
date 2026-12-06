@@ -121,6 +121,13 @@ public class AnimatronicEntity extends PathfinderMob {
 		return false;
 	}
 
+	/** Проверка двери между аниматроником и указанной точкой; при блокировке сбрасывает маршрут. */
+	public boolean retreatIfDoorBlocks(BlockPos destination) {
+		if (!kind.doorBased || index <= 0 || !hasClosedDoorBetween(destination)) return false;
+		retreatToStart();
+		return true;
+	}
+
 	/** Дверной аниматроник отступает к началу маршрута; Фокси теряет весь прогресс фазы. */
 	private void retreatToStart() {
 		if (!kind.doorBased || route.isEmpty()) return;
