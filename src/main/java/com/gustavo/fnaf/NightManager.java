@@ -137,6 +137,7 @@ public final class NightManager {
 			BlockPos p = route.get(0);
 			e.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0.0F, 0.0F);
 			e.setRoute(route);
+			if (postPos != null) e.setOfficePoint(postPos);
 			lvl.addFreshEntity(e);
 			entities.put(a, e);
 			timers.put(a, 0);
@@ -312,9 +313,6 @@ public final class NightManager {
 		// скример: аниматроник дошёл до офиса, а дверь была открыта
 		if (guard != null) {
 			for (AnimatronicEntity e : entities.values()) {
-				if (e.isAlive() && e.isAtOffice() && e.retreatIfDoorBlocks(guard.blockPosition())) {
-					continue;
-				}
 				if (e.isAlive() && e.isAtOffice() && e.distanceToSqr(guard) < 36.0) {
 					scare(e);
 					return;
