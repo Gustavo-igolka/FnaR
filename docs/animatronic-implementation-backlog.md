@@ -49,6 +49,22 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - Exact appearance probabilities and the duration before disappearing are not yet specified.
   - Endo-01 uses the shared window queue; he must not appear if another animatronic currently occupies the window.
 
+### Withered Foxy
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Window, Office, Flashlight
+- **Status:** Planned
+- **AI difficulty affects:** Appearance frequency.
+- **Mechanics:**
+  1. Withered Foxy appears in the front office window.
+  2. The player must shine the flashlight on him continuously for several seconds.
+  3. If the player completes the required flashlight exposure, Withered Foxy leaves.
+  4. If the player does not drive him away in time, he kills the player.
+- **Implementation notes:**
+  - Withered Foxy uses the shared front-window queue.
+  - The flashlight must be aimed at Withered Foxy for the required duration; merely turning the flashlight on is not sufficient.
+  - Exact required exposure duration and failure timeout are not yet specified.
+
 ---
 
 ## Shared mechanics
@@ -62,7 +78,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   2. If the window is empty, it may appear.
   3. If the window is occupied, the request waits in a queue.
   4. When the current occupant leaves or disappears, the next queued request may be processed.
-- **Scope:** Shared by all animatronics whose mechanics use the front window.
+- **Scope:** Shared by all animatronics whose mechanics use the front window, including Endo-01 and Withered Foxy.
 - **Implementation notes:**
   - The queue is a shared window mechanic, not a separate animatronic.
   - It must prevent two window animatronics from occupying the window simultaneously.
@@ -75,5 +91,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Golden Freddy's exact appearance chance for each AI level.
 - Endo-01's exact appearance chance for each AI level.
 - Endo-01's exact time before automatic disappearance.
+- Withered Foxy's exact required flashlight exposure duration.
+- Withered Foxy's exact failure timeout before he attacks.
 - Front-window queue ordering and whether any animatronic can have priority.
 - Whether window requests should expire or be cancelled when their requesting animatronic is no longer eligible to appear.
