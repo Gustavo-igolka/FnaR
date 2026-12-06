@@ -82,6 +82,22 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The mask response and delayed disappearance should be handled as a timed encounter.
   - The exact encounter duration and the consequence of failing to equip the mask are not yet specified.
 
+### Withered Freddy
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Door-based, Office
+- **Status:** Planned
+- **AI difficulty affects:** Movement speed.
+- **Mechanics:**
+  1. Withered Freddy moves very slowly from the right office door toward the left office door.
+  2. If the next door he reaches is closed, he turns around and walks toward the opposite door.
+  3. He continues moving between the two doors, changing direction whenever he encounters a closed door.
+  4. Higher AI difficulty makes him move faster.
+- **Implementation notes:**
+  - This is a door-route animatronic; his movement is governed by the state of the two office doors.
+  - A closed door makes him reverse direction rather than attempt to pass through it.
+  - Exact movement speeds for each AI level and the behavior when both doors are open or both are closed are not yet specified.
+
 ### Toy Chica
 
 - **First appearance:** Five Nights at Freddy's 2 (2014)
