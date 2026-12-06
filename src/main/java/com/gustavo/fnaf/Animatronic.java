@@ -2,23 +2,26 @@ package com.gustavo.fnaf;
 
 import java.util.Locale;
 
-/** Четыре аниматроника: id, интервал рулетки (в тиках, 20 тиков = 1 сек), название. */
+/** Аниматроники: id, интервал рулетки, название и тип защитной механики. */
 public enum Animatronic {
-	BONNIE("bonnie", "Бонни", 5 * 20),
-	CHICA("chica", "Чика", 5 * 20),
-	FREDDY("freddy", "Фредди", 3 * 20),
-	FOXY("foxy", "Фокси", 7 * 20);
+	BONNIE("bonnie", "Бонни", 5 * 20, true),
+	CHICA("chica", "Чика", 5 * 20, true),
+	FREDDY("freddy", "Фредди", 3 * 20, true),
+	FOXY("foxy", "Фокси", 7 * 20, true);
 
 	public static final int DEFAULT_AI = 10;
 
 	public final String id;
 	public final String title;
 	public final int intervalTicks;
+	/** true — аниматроник должен отступать при закрытой двери; false — использует другую защитную механику. */
+	public final boolean doorBased;
 
-	Animatronic(String id, String title, int intervalTicks) {
+	Animatronic(String id, String title, int intervalTicks, boolean doorBased) {
 		this.id = id;
 		this.title = title;
 		this.intervalTicks = intervalTicks;
+		this.doorBased = doorBased;
 	}
 
 	public static Animatronic byId(String s) {
