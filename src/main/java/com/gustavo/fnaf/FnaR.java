@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import com.gustavo.fnaf.net.ActionPayload;
 import com.gustavo.fnaf.net.GuardStatePayload;
+import com.gustavo.fnaf.net.MaskStatePayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -25,6 +26,7 @@ public class FnaR implements ModInitializer {
 		ModRegistry.init();
 		PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(GuardStatePayload.TYPE, GuardStatePayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(MaskStatePayload.TYPE, MaskStatePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
 				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
