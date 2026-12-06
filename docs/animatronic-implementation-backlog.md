@@ -202,6 +202,36 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The kill timer is specific to the currently viewed camera encounter and must reset when the player closes the tablet or changes cameras.
   - The exact appearance probabilities by AI level and kill-timer durations by AI level are not yet specified.
 
+### Balloon Boy
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Ventilation, Office, Mask-based, Flashlight, Audio immunity
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Balloon Boy crawls through the ventilation network toward the office.
+  2. He is not affected by the audio lure.
+  3. If Balloon Boy enters the office while the player is wearing the mask, he retreats.
+  4. If the player is not wearing the mask, Balloon Boy disables the player's ability to use the flashlight and laughs at the player.
+- **Implementation notes:**
+  - Uses the shared ventilation network and office ventilation entrances.
+  - Audio lure effects must not alter Balloon Boy's movement.
+  - The exact AI scaling and duration/conditions for restoring flashlight use are not yet specified.
+
+### JJ
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Door-based, Flashlight
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. JJ appears at one of the office doors.
+  2. If the door she appears at is closed, she disappears.
+  3. If the door is open, JJ disables the player's ability to use the flashlight.
+- **Implementation notes:**
+  - The door state determines whether JJ's encounter is immediately avoided or applies the flashlight-disable effect.
+  - The exact AI scaling, appearance conditions, and duration/conditions for restoring flashlight use are not yet specified.
+
 ## Shared mechanics
 
 ### Front-window queue
@@ -287,4 +317,6 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Toy Bonnie's exact audio-lure effectiveness, office mask-response timer, voice lines, and subtitle presentation.
 - Shadow Bonnie's exact appearance conditions, manifestation duration by AI level, lethal visibility threshold, and flashlight targeting/illumination requirements.
 - Mangle's exact appearance probabilities by AI level and kill-timer durations by AI level.
+- Balloon Boy's AI scaling and the duration/conditions for restoring flashlight use after his encounter.
+- JJ's AI scaling, appearance conditions, and the duration/conditions for restoring flashlight use after her encounter.
 - What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
