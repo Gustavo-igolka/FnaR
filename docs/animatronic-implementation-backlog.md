@@ -82,6 +82,25 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The mask response and delayed disappearance should be handled as a timed encounter.
   - The exact encounter duration and the consequence of failing to equip the mask are not yet specified.
 
+### Shadow Freddy
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Office, Blackout
+- **Status:** Planned
+- **AI difficulty affects:** Duration of the blackout.
+- **Mechanics:**
+  1. When the player closes the tablet, there is a chance for Shadow Freddy to appear directly in front of the player.
+  2. The chance of appearance increases with each in-game hour, reaching 100%.
+  3. When Shadow Freddy appears, he completely shuts off the office lighting.
+  4. The flashlight remains available as the only source of illumination.
+  5. Shadow Freddy can trigger this event only once per night.
+  6. Higher AI difficulty increases the duration of the complete blackout.
+- **Implementation notes:**
+  - The appearance check is triggered by tablet closure.
+  - Track whether Shadow Freddy has already triggered during the current night; do not allow a second appearance.
+  - The blackout must disable office lighting without disabling the player's flashlight.
+  - The exact chance progression per hour, blackout duration by AI level, and what happens to Shadow Freddy when the blackout ends are not yet specified.
+
 ### Withered Freddy
 
 - **First appearance:** Five Nights at Freddy's 2 (2014)
