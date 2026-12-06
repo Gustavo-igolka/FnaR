@@ -407,6 +407,87 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The encounter is based on gaze avoidance: looking directly at Nightmarionne is dangerous.
   - The exact gaze detection rules, time threshold, departure behavior, and AI scaling are not yet specified.
 
+
+### Toy Freddy
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
+### Nightmare
+
+- **First appearance:** Five Nights at Freddy's 4 (2015)
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
+### Jack-O-Bonnie
+
+- **First appearance:** Five Nights at Freddy's 4 Halloween Edition (2015)
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
+### Jack-O-Chica
+
+- **First appearance:** Five Nights at Freddy's 4 Halloween Edition (2015)
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
+### Nightmare Mangle
+
+- **First appearance:** Five Nights at Freddy's 4 Halloween Edition (2015)
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
+### Nightmare Balloon Boy
+
+- **First appearance:** Five Nights at Freddy's 4 Halloween Edition (2015)
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
+### Fredbear
+
+- **First appearance:** Five Nights at Freddy's 4 (2015) minigames
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
+### Spring Bonnie
+
+- **First appearance:** Five Nights at Freddy's 3 (2015) minigames
+- **Categories:** Not yet specified.
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:** Not yet specified.
+- **Implementation notes:**
+  - Reserved for future design; mechanics and gameplay category have not yet been defined.
+
 ## Shared mechanics
 
 ### Front-window queue
