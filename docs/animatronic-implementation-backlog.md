@@ -251,4 +251,6 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Ventilation movement speed and route-selection/pathfinding rules.
 - Audio lure radius, duration, cooldown, and any resource cost.
 - Which animatronics are attracted to, repelled by, or unaffected by the audio lure.
+- Withered Chica's exact audio-lure response and office mask-response timer.
+- Toy Bonnie's exact audio-lure effectiveness, office mask-response timer, voice lines, and subtitle presentation.
 - What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
