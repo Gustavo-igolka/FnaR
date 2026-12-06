@@ -208,6 +208,8 @@ public final class NightManager {
 	}
 
 	private static void toggleDoor(boolean left) {
+		// При нулевом заряде двери нельзя закрыть повторно.
+		if (power <= 0.0 && (left ? leftOpen : rightOpen)) return;
 		boolean open;
 		if (left) {
 			leftOpen = !leftOpen;
