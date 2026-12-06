@@ -265,6 +265,26 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - Reaching the office is an unavoidable lethal outcome; no mask, door, flashlight, or other defensive action can stop Endo-02 at that point.
   - AI scaling, movement speed, and the exact behavior when the audio lure is activated are not yet specified.
 
+
+### Springtrap
+
+- **First appearance:** Five Nights at Freddy's 3 (2015)
+- **Categories:** Free-route, Cameras, Audio, Office
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Springtrap follows a free route from a designated starting point toward the office.
+  2. A special lure button appears on the camera interface. Activating it produces a sound that attracts Springtrap.
+  3. Springtrap moves toward the source of the sound.
+  4. After reaching the camera/location associated with the sound, he stays there for a while.
+  5. Once that time expires, Springtrap resumes his route toward the office.
+  6. Springtrap moves slowly, but if he reaches the office, nothing can stop him and the player is killed.
+- **Implementation notes:**
+  - Springtrap uses a free-route movement system rather than the shared ventilation network or front-window queue.
+  - The camera lure temporarily changes his movement target; it does not permanently remove him from his route to the office.
+  - Reaching the office is an unavoidable lethal outcome; no defensive action can stop Springtrap at that point.
+  - The exact route/pathfinding rules, lure availability and cooldown, time spent at the lure location, and AI scaling are not yet specified.
+
 ## Shared mechanics
 
 ### Front-window queue
