@@ -303,6 +303,110 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The camera light must be directed at the phantom to make it disappear.
   - The exact appearance conditions, time required before an attack, AI scaling, and camera-light duration/effect rules are not yet specified.
 
+
+### Nightmare Freddy
+
+- **First appearance:** Five Nights at Freddy's 4 (2015)
+- **Categories:** Office, Flashlight, Accumulating threat, Audio
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Freddles appear at locations around the office.
+  2. The player must shine the flashlight on Freddles to make them disappear.
+  3. Freddles make loud screaming sounds.
+  4. If enough Freddles accumulate and a timer expires, Nightmare Freddy appears and kills the player.
+- **Implementation notes:**
+  - Freddles are subordinate entities belonging to Nightmare Freddy, not separate animatronics in the roster.
+  - The threat depends on both the number of Freddles accumulated and an encounter timer.
+  - The exact Freddle spawn locations, accumulation threshold, timer duration, and AI scaling are not yet specified.
+
+### Nightmare Bonnie
+
+- **First appearance:** Five Nights at Freddy's 4 (2015)
+- **Categories:** Door-based, Audio, Flashlight
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. A sound is heard from either the left or right side, indicating Nightmare Bonnie's approach.
+  2. The player must shine the flashlight down the passage on the side where the sound was heard.
+  3. If the player closes the door in front of Nightmare Bonnie, he waits until that door is opened.
+- **Implementation notes:**
+  - The sound cue determines which passage the player must check with the flashlight.
+  - A closed door delays Nightmare Bonnie; it does not make him leave.
+  - The exact sound cue, timing, and AI scaling are not yet specified.
+
+### Nightmare Chica
+
+- **First appearance:** Five Nights at Freddy's 4 (2015)
+- **Categories:** Window, Office, Mask-based
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Nightmare Chica moves along the window from its left edge toward its right edge.
+  2. Around the middle of the window, she turns her head toward the player.
+  3. The player must put on the mask.
+  4. After the mask is equipped, Nightmare Chica turns her head away and continues to the end of the window.
+- **Implementation notes:**
+  - The encounter is a staged window traversal with a mask-response checkpoint around the midpoint.
+  - The exact traversal speed, time allowed to equip the mask, and AI scaling are not yet specified.
+
+### Nightmare Foxy
+
+- **First appearance:** Five Nights at Freddy's 4 (2015)
+- **Categories:** Window, Office, Mask-based, Timer
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. A timer appears.
+  2. When the timer expires, Nightmare Foxy appears in the window.
+  3. The player must put on the mask in time to avoid being killed.
+- **Implementation notes:**
+  - The encounter is initiated by a visible countdown that precedes his window appearance.
+  - The exact countdown duration, mask-response window, and AI scaling are not yet specified.
+
+### Nightmare Fredbear
+
+- **First appearance:** Five Nights at Freddy's 4 (2015)
+- **Categories:** Office, Player movement / looking direction
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Nightmare Fredbear begins slowly closing his jaw around the player's face.
+  2. The player must repeatedly turn their view back and forth.
+  3. Turning the view back and forth makes Fredbear's jaw open back up.
+- **Implementation notes:**
+  - The defensive action is repeated player view rotation, rather than using the mask, flashlight, or doors.
+  - The exact required rotation pattern, amount of jaw recovery per turn, failure condition, and AI scaling are not yet specified.
+
+### Plushtrap
+
+- **First appearance:** Five Nights at Freddy's 4 (2015)
+- **Categories:** Window, Flashlight, Door-based
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Plushtrap appears behind the window and moves toward either the left or right side.
+  2. The player must shine the flashlight on the side he moves toward to make him leave.
+  3. If the door on that side is closed, Plushtrap waits until it is opened.
+- **Implementation notes:**
+  - The player's flashlight response depends on correctly identifying Plushtrap's current side.
+  - A closed door delays Plushtrap rather than making him leave.
+  - The exact movement route, timing, and AI scaling are not yet specified.
+
+### Nightmarionne
+
+- **First appearance:** Five Nights at Freddy's 4 Halloween Edition (2015)
+- **Categories:** Office, Looking-direction / Gaze avoidance
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Nightmarionne appears near either the left or right door.
+  2. The player must avoid looking at Nightmarionne so that it leaves.
+  3. If the player looks at it for several seconds, it kills the player.
+- **Implementation notes:**
+  - The encounter is based on gaze avoidance: looking directly at Nightmarionne is dangerous.
+  - The exact gaze detection rules, time threshold, departure behavior, and AI scaling are not yet specified.
+
 ## Shared mechanics
 
 ### Front-window queue
@@ -364,6 +468,14 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - Exact movement speed, route-selection rules, audio-lure radius/duration/cooldown, and each animatronic's response are not yet specified.
 
 ---
+
+- Nightmare Freddy's Freddle spawn locations, accumulation threshold, timer duration, and AI scaling.
+- Nightmare Bonnie's exact audio cue, timing, and AI scaling.
+- Nightmare Chica's window traversal speed, mask-response time, and AI scaling.
+- Nightmare Foxy's countdown duration, mask-response window, and AI scaling.
+- Nightmare Fredbear's required view-rotation pattern, jaw recovery amount, failure condition, and AI scaling.
+- Plushtrap's exact movement route, timing, and AI scaling.
+- Nightmarionne's gaze detection rules, lethal time threshold, departure behavior, and AI scaling.
 
 ## Design decisions still open
 
