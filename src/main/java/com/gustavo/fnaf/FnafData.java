@@ -18,6 +18,8 @@ public class FnafData extends SavedData {
 	public final Map<String, List<BlockPos>> routes = new HashMap<>();
 	public final Map<String, Integer> ai = new HashMap<>();
 	public final List<CameraPoint> cameras = new ArrayList<>();
+	/** Точка появления аниматроников у переднего окна. */
+	public BlockPos windowSpawn;
 
 	/** Сохранённая точка наблюдения: координаты и направление взгляда. */
 	public record CameraPoint(double x, double y, double z, float yaw, float pitch) {}
@@ -73,6 +75,7 @@ public class FnafData extends SavedData {
 			cameraList.add(c);
 		}
 		tag.put("cameras", cameraList);
+		if (windowSpawn != null) tag.putLong("windowSpawn", windowSpawn.asLong());
 		return tag;
 	}
 
@@ -93,6 +96,7 @@ public class FnafData extends SavedData {
 			data.cameras.add(new CameraPoint(c.getDouble("x"), c.getDouble("y"), c.getDouble("z"),
 					c.getFloat("yaw"), c.getFloat("pitch")));
 		}
+		if (tag.contains("windowSpawn")) data.windowSpawn = BlockPos.of(tag.getLong("windowSpawn"));
 		return data;
 	}
 }
