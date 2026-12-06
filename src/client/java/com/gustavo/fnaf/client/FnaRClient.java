@@ -6,6 +6,7 @@ import com.gustavo.fnaf.ModRegistry;
 import com.gustavo.fnaf.net.ActionPayload;
 import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
+import com.gustavo.fnaf.net.CameraViewPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -24,17 +25,29 @@ public class FnaRClient implements ClientModInitializer {
 
 	private static boolean guard = false;
 	private static boolean mask = false;
+	private static boolean cameraView = false;
+	private static int cameraEntityId = -1;
+	private static final int[] CAMERA_KEYS = { GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT };
+	private static final boolean[] wasCameraKeyDown = new boolean[CAMERA_KEYS.length];
 	private static final boolean[] wasDown = new boolean[KEYS.length];
 
 	@Override
 	public void onInitializeClient() {
 		ModRegistry.ENTITIES.values().forEach(type -> EntityRendererRegistry.register(type, AnimatronicRenderer::new));
 
-		ClientPlayNetworking.registerGlobalReceiver(GuardStatePayload.TYPE,
-				(payload, ctx) -> guard = payload.on());
+		ClientPlayNetworking.registerGlobalReceiver(GuardStatePayload.TYPE, (payload, ctx) -> {
+			guard = payload.on();
+			if (!guard) ctx.client().execute(FnaRClient::restorePlayerCamera);
+		});
 
 		ClientPlayNetworking.registerGlobalReceiver(MaskStatePayload.TYPE,
 				(payload, ctx) -> mask = payload.on());
+
+		ClientPlayNetworking.registerGlobalReceiver(CameraViewPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
+			cameraView = payload.active();
+			cameraEntityId = payload.entityId();
+			if (!cameraView) restorePlayerCamera();
+		}));
 
 		HudRenderCallback.EVENT.register((gui, tickCounter) -> renderMask(gui));
 		ClientTickEvents.END_CLIENT_TICK.register(FnaRClient::tick);
@@ -60,7 +73,12 @@ public class FnaRClient implements ClientModInitializer {
 	private static void tick(Minecraft mc) {
 		if (!guard || mc.player == null || mc.screen != null) {
 			java.util.Arrays.fill(wasDown, false);
+			java.util.Arrays.fill(wasCameraKeyDown, false);
 			return;
+		}
+		if (cameraView && mc.level != null && cameraEntityId >= 0) {
+			net.minecraft.world.entity.Entity camera = mc.level.getEntity(cameraEntityId);
+			if (camera != null && mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
 		}
 		long window = mc.getWindow().getWindow();
 		for (int i = 0; i < KEYS.length; i++) {
@@ -70,5 +88,19 @@ public class FnaRClient implements ClientModInitializer {
 			}
 			wasDown[i] = down;
 		}
+		for (int i = 0; i < CAMERA_KEYS.length; i++) {
+			boolean down = InputConstants.isKeyDown(window, CAMERA_KEYS[i]);
+			if (cameraView && down && !wasCameraKeyDown[i]) {
+				ClientPlayNetworking.send(new ActionPayload(i == 0 ? 5 : 6));
+			}
+			wasCameraKeyDown[i] = down;
+		}
+	}
+
+	private static void restorePlayerCamera() {
+		Minecraft mc = Minecraft.getInstance();
+		cameraView = false;
+		cameraEntityId = -1;
+		if (mc.player != null) mc.setCameraEntity(mc.player);
 	}
 }
