@@ -29,6 +29,8 @@ public class AnimatronicEntity extends PathfinderMob {
 	private boolean running = false;
 	private boolean announcedOffice = false;
 	private BlockPos target = null;
+	/** Конечная точка офиса (позиция охранника), после последней точки маршрута. */
+	private BlockPos officeTarget = null;
 	private int stuck = 0;
 
 	public AnimatronicEntity(EntityType<? extends PathfinderMob> type, Level level, Animatronic kind) {
@@ -58,8 +60,17 @@ public class AnimatronicEntity extends PathfinderMob {
 	}
 
 	public boolean isAtOffice() {
-		return !route.isEmpty() && index >= route.size() - 1 && target != null
-				&& distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
+		if (route.isEmpty() || index < route.size() - 1 || target == null) return false;
+		if (officeTarget == null) {
+			return distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
+		}
+		return target.equals(officeTarget)
+				&& distanceToSqr(officeTarget.getX() + 0.5, officeTarget.getY() + 0.5, officeTarget.getZ() + 0.5) < 2.25;
+	}
+
+	/** Задаёт позицию охранника как отдельную конечную точку за последней точкой маршрута. */
+	public void setOfficePoint(BlockPos point) {
+		this.officeTarget = point == null ? null : point.immutable();
 	}
 
 	public void setRoute(List<BlockPos> newRoute) {
@@ -81,10 +92,10 @@ public class AnimatronicEntity extends PathfinderMob {
 	 * Проверяет, пересекает ли отрезок между текущей позицией и следующей точкой
 	 * закрытую дверь офиса. Обычные стены и прочие препятствия не вызывают сброс.
 	 */
-	private boolean hasClosedDoorBetween(BlockPos destination) {
-		double x1 = getX();
-		double y1 = getY() + getBbHeight() * 0.5;
-		double z1 = getZ();
+	private boolean hasClosedDoorBetween(BlockPos start, BlockPos destination) {
+		double x1 = start.getX() + 0.5;
+		double y1 = start.getY() + 0.5;
+		double z1 = start.getZ() + 0.5;
 		double x2 = destination.getX() + 0.5;
 		double y2 = destination.getY() + 0.5;
 		double z2 = destination.getZ() + 0.5;
@@ -119,13 +130,6 @@ public class AnimatronicEntity extends PathfinderMob {
 			if (ddx * ddx + ddy * ddy + ddz * ddz <= 1.0) return true;
 		}
 		return false;
-	}
-
-	/** Проверка двери между аниматроником и указанной точкой; при блокировке сбрасывает маршрут. */
-	public boolean retreatIfDoorBlocks(BlockPos destination) {
-		if (!kind.doorBased || index <= 0 || !hasClosedDoorBetween(destination)) return false;
-		retreatToStart();
-		return true;
 	}
 
 	/** Дверной аниматроник отступает к началу маршрута; Фокси теряет весь прогресс фазы. */
@@ -168,7 +172,8 @@ public class AnimatronicEntity extends PathfinderMob {
 
 	private void navigate() {
 		if (target == null) return;
-		getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, running ? 1.7 : 1.0);
+		double y = target.equals(officeTarget) ? target.getY() + 0.5 : target.getY();
+		getNavigation().moveTo(target.getX() + 0.5, y, target.getZ() + 0.5, running ? 1.7 : 1.0);
 	}
 
 	@Override
@@ -177,13 +182,17 @@ public class AnimatronicEntity extends PathfinderMob {
 		if (level().isClientSide || target == null) return;
 
 		// Если дверь закрыли уже во время движения, не оставляем аниматроника у неё.
-		if (kind.doorBased && index > 0 && tickCount % 10 == 0
-				&& !canReach(target) && hasClosedDoorBetween(target)) {
+		// Проверяем именно последний отрезок: от последней точки маршрута до охранника.
+		// Проверка выполняется и во время движения, чтобы закрытие двери не позволило обойти её.
+		if (kind.doorBased && officeTarget != null && index >= route.size() - 1
+				&& target.equals(officeTarget)
+				&& hasClosedDoorBetween(route.get(route.size() - 1), officeTarget)) {
 			retreatToStart();
 			return;
 		}
 
-		double d = distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+		double targetY = target.equals(officeTarget) ? target.getY() + 0.5 : target.getY();
+		double d = distanceToSqr(target.getX() + 0.5, targetY, target.getZ() + 0.5);
 		if (d < 2.25) {
 			stuck = 0;
 			// Фокси бежит по точкам подряд без рулетки; закрытая дверь возвращает его к первой фазе.
@@ -194,6 +203,16 @@ public class AnimatronicEntity extends PathfinderMob {
 				} else if (kind.doorBased && hasClosedDoorBetween(next)) {
 					retreatToStart();
 				}
+				return;
+			}
+			if (index >= route.size() - 1 && officeTarget != null && !target.equals(officeTarget)) {
+				// Последняя точка маршрута достигнута: теперь идём к позиции охранника.
+				if (kind.doorBased && hasClosedDoorBetween(route.get(route.size() - 1), officeTarget)) {
+					retreatToStart();
+					return;
+				}
+				target = officeTarget;
+				navigate();
 				return;
 			}
 			if (index >= route.size() - 1 && !announcedOffice) {
