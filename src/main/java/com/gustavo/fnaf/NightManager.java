@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
+import com.gustavo.fnaf.net.CameraViewPayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -24,11 +25,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.phys.Vec3;
 
 /** Управляет ночью: охранник, двери, время, спавн аниматроников и рулетка. */
 public final class NightManager {
@@ -55,6 +62,9 @@ public final class NightManager {
 	private static boolean flashlight = false;
 	private static double power = 100.0;
 	private static int nightTicks = 0;
+	private static ArmorStand cameraAnchor;
+	private static int cameraIndex = 0;
+	private static final List<BlockPos> flashlightLights = new ArrayList<>();
 	private static int hourSeconds = 60;
 
 	private NightManager() {}
@@ -82,6 +92,7 @@ public final class NightManager {
 	public static Selection getSelection(UUID player) { return selections.get(player); }
 
 	public static void reset() {
+		clearFlashlightLights();
 		running = false;
 		guard = null;
 		entities.clear();
@@ -114,6 +125,7 @@ public final class NightManager {
 		cameras = false;
 		flashlight = false;
 		power = 100.0;
+		cameraIndex = 0;
 		nightTicks = 0;
 
 		if (guard != null && post != null) {
@@ -157,7 +169,14 @@ public final class NightManager {
 		if (guard != null) {
 			unfreeze(guard);
 			ServerPlayNetworking.send(guard, new GuardStatePayload(false));
+			ServerPlayNetworking.send(guard, new MaskStatePayload(false));
+			ServerPlayNetworking.send(guard, new CameraViewPayload(false, -1));
 		}
+		clearFlashlightLights();
+		if (cameraAnchor != null) { cameraAnchor.discard(); cameraAnchor = null; }
+		mask = false;
+		cameras = false;
+		flashlight = false;
 		guard = null;
 		running = false;
 	}
@@ -199,9 +218,14 @@ public final class NightManager {
 		switch (action) {
 			case 0 -> toggleDoor(true);
 			case 1 -> toggleDoor(false);
-			case 2 -> { mask = !mask; if (mask) cameras = false; }
-			case 3 -> { cameras = !cameras; if (cameras) mask = false; }
-			case 4 -> flashlight = !flashlight;
+			case 2 -> { mask = !mask; if (mask) disableCameras(); }
+			case 3 -> toggleCameras();
+			case 4 -> {
+				if (power > 0.0) flashlight = !flashlight;
+				else p.displayClientMessage(Component.literal("§cНет энергии для фонарика."), true);
+			}
+			case 5 -> cycleCamera(-1);
+			case 6 -> cycleCamera(1);
 			default -> { }
 		}
 		ServerPlayNetworking.send(p, new MaskStatePayload(mask));
@@ -234,6 +258,102 @@ public final class NightManager {
 		}
 	}
 
+	private static void toggleCameras() {
+		if (cameras) {
+			disableCameras();
+			return;
+		}
+		if (power <= 0.0) {
+			if (guard != null) guard.displayClientMessage(Component.literal("§cНет энергии для камер."), true);
+			return;
+		}
+		FnafData data = FnafData.get(guard.getServer());
+		if (data.cameras.isEmpty()) {
+			guard.displayClientMessage(Component.literal("§cКамеры не настроены. Используй /fnaf camera add."), true);
+			return;
+		}
+		mask = false;
+		cameras = true;
+		cameraIndex = 0;
+		showCamera();
+	}
+
+	private static void disableCameras() {
+		cameras = false;
+		if (cameraAnchor != null) {
+			cameraAnchor.discard();
+			cameraAnchor = null;
+		}
+		if (guard != null) ServerPlayNetworking.send(guard, new CameraViewPayload(false, -1));
+	}
+
+	private static void cycleCamera(int direction) {
+		if (!cameras || guard == null) return;
+		List<FnafData.CameraPoint> points = FnafData.get(guard.getServer()).cameras;
+		if (points.isEmpty()) {
+			disableCameras();
+			return;
+		}
+		cameraIndex = Math.floorMod(cameraIndex + direction, points.size());
+		showCamera();
+	}
+
+	private static void showCamera() {
+		if (!cameras || guard == null) return;
+		List<FnafData.CameraPoint> points = FnafData.get(guard.getServer()).cameras;
+		if (points.isEmpty()) return;
+		FnafData.CameraPoint point = points.get(cameraIndex);
+		if (cameraAnchor == null || cameraAnchor.isRemoved()) {
+			cameraAnchor = new ArmorStand(EntityType.ARMOR_STAND, level);
+			cameraAnchor.setInvisible(true);
+			cameraAnchor.setNoGravity(true);
+			cameraAnchor.setInvulnerable(true);
+			cameraAnchor.setSilent(true);
+			level.addFreshEntity(cameraAnchor);
+		}
+		cameraAnchor.setPos(point.x(), point.y(), point.z());
+		cameraAnchor.setYRot(point.yaw());
+		cameraAnchor.setXRot(point.pitch());
+		cameraAnchor.setYHeadRot(point.yaw());
+		ServerPlayNetworking.send(guard, new CameraViewPayload(true, cameraAnchor.getId()));
+		guard.displayClientMessage(Component.literal("§bКамера " + (cameraIndex + 1) + "/" + points.size()
+				+ " §7(← / → — переключение)"), true);
+	}
+
+	/** Обновляет направленный луч фонарика временными невидимыми источниками света. */
+	private static void tickFlashlight() {
+		clearFlashlightLights();
+		if (!flashlight || guard == null || level == null || power <= 0.0) return;
+		Entity view = cameras && cameraAnchor != null ? cameraAnchor : guard;
+		Vec3 origin = view.getEyePosition();
+		Vec3 direction = view.getLookAngle().normalize();
+		java.util.Set<BlockPos> placed = new java.util.HashSet<>();
+		for (double distance = 0.8; distance <= 12.0; distance += 0.65) {
+			Vec3 point = origin.add(direction.scale(distance));
+			BlockPos pos = BlockPos.containing(point);
+			if (!placed.add(pos)) continue;
+			if (!level.isLoaded(pos)) break;
+			if (!level.isEmptyBlock(pos)) break;
+			BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 12);
+			level.setBlock(pos, light, 3);
+			flashlightLights.add(pos.immutable());
+			if (distance % 1.3 < 0.4) {
+				level.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 1, 0, 0, 0, 0);
+			}
+		}
+	}
+
+	private static void clearFlashlightLights() {
+		if (level != null) {
+			for (BlockPos pos : flashlightLights) {
+				if (level.getBlockState(pos).is(Blocks.LIGHT)) {
+					level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+				}
+			}
+		}
+		flashlightLights.clear();
+	}
+
 	/** Общий заряд: закрытые двери, камеры и фонарик расходуют энергию. */
 	private static void tickPower() {
 		double drainPerSecond = (flashlight ? 0.8 : 0.0)
@@ -244,7 +364,9 @@ public final class NightManager {
 		power = Math.max(0.0, power - drainPerSecond / 20.0);
 		if (power <= 0.0) {
 			flashlight = false;
-			cameras = false;
+			disableCameras();
+			mask = false;
+			if (guard != null) ServerPlayNetworking.send(guard, new MaskStatePayload(false));
 			leftOpen = true;
 			rightOpen = true;
 			setDoors(true, true);
@@ -313,6 +435,7 @@ public final class NightManager {
 			lockGuard();
 			tickPower();
 			if (nightTicks % 5 == 0) showStatus();
+			if (nightTicks % 4 == 0) tickFlashlight();
 			if (nightTicks >= 6 * hourSeconds * 20) {
 				win();
 				return;
