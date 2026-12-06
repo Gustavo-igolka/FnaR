@@ -188,6 +188,7 @@ public final class NightManager {
 		flashlight = false;
 		guard = null;
 		running = false;
+		PlayerActionTracker.reset();
 	}
 
 	public static void onDisconnect(ServerPlayer p) {
@@ -434,6 +435,8 @@ public final class NightManager {
 			rightOpen = true;
 			setDoors(true, true);
 			setDoors(false, true);
+			PlayerActionTracker.setDoor(guard == null ? null : guard.getUUID(), true, true);
+			PlayerActionTracker.setDoor(guard == null ? null : guard.getUUID(), false, true);
 			if (guard != null) guard.displayClientMessage(Component.literal("§cЭнергия закончилась! Двери открыты, электричество отключено."), true);
 		}
 	}
