@@ -134,6 +134,23 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The blackout must disable office lighting without disabling the player's flashlight.
   - The exact chance progression per hour, blackout duration by AI level, and what happens to Shadow Freddy when the blackout ends are not yet specified.
 
+### Shadow Bonnie (RWQFSFASXC)
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Office, Flashlight
+- **Status:** Planned
+- **AI difficulty affects:** Manifestation speed.
+- **Mechanics:**
+  1. Shadow Bonnie appears in the office and gradually becomes brighter/more visible.
+  2. If he becomes sufficiently visible, he kills the player.
+  3. Shining the flashlight on Shadow Bonnie makes him disappear.
+  4. Shadow Bonnie cannot begin appearing while the flashlight is shining.
+  5. Higher AI difficulty makes him become fully visible faster.
+- **Implementation notes:**
+  - The encounter is controlled by a gradual visibility/manifestation value.
+  - Flashlight illumination must remove him, while active flashlight use must prevent a new appearance from starting.
+  - The exact appearance conditions, manifestation duration by AI level, visibility threshold for the lethal outcome, and required flashlight targeting/illumination behavior are not yet specified.
+
 ### Withered Freddy
 
 - **First appearance:** Five Nights at Freddy's 2 (2014)
@@ -253,4 +270,5 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Which animatronics are attracted to, repelled by, or unaffected by the audio lure.
 - Withered Chica's exact audio-lure response and office mask-response timer.
 - Toy Bonnie's exact audio-lure effectiveness, office mask-response timer, voice lines, and subtitle presentation.
+- Shadow Bonnie's exact appearance conditions, manifestation duration by AI level, lethal visibility threshold, and flashlight targeting/illumination requirements.
 - What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
