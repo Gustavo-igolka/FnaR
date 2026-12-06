@@ -47,7 +47,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - Use the configured front-window spawn point.
   - The flashlight interaction must detect Endo-01 as its target and trigger the lethal outcome.
   - Exact appearance probabilities and the duration before disappearing are not yet specified.
-  - Endo-01 uses the shared window queue; he must not appear if another animatronic currently occupies the window.
+  - Endo-01 uses the shared front-window queue; he must not appear if another animatronic currently occupies the window.
 
 ### Withered Foxy
 
@@ -64,6 +64,23 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - Withered Foxy uses the shared front-window queue.
   - The flashlight must be aimed at Withered Foxy for the required duration; merely turning the flashlight on is not sufficient.
   - Exact required exposure duration and failure timeout are not yet specified.
+
+### Withered Bonnie
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Office, Mask-based
+- **Status:** Planned
+- **AI difficulty affects:** Appearance frequency.
+- **Mechanics:**
+  1. Withered Bonnie appears directly in front of the player in the office.
+  2. The player must quickly equip the mask.
+  3. During the encounter, the office light flickers.
+  4. Withered Bonnie does not disappear immediately; the encounter takes several seconds.
+  5. After the encounter, Withered Bonnie disappears.
+- **Implementation notes:**
+  - This is an office encounter, not a front-window appearance; it does not use the front-window queue.
+  - The mask response and delayed disappearance should be handled as a timed encounter.
+  - The exact encounter duration and the consequence of failing to equip the mask are not yet specified.
 
 ---
 
@@ -93,5 +110,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Endo-01's exact time before automatic disappearance.
 - Withered Foxy's exact required flashlight exposure duration.
 - Withered Foxy's exact failure timeout before he attacks.
+- Withered Bonnie's exact encounter duration.
+- Withered Bonnie's exact consequence for failing to equip the mask.
 - Front-window queue ordering and whether any animatronic can have priority.
 - Whether window requests should expire or be cancelled when their requesting animatronic is no longer eligible to appear.
