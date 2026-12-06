@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.gustavo.fnaf.net.GuardStatePayload;
+import com.gustavo.fnaf.net.MaskStatePayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -203,6 +204,7 @@ public final class NightManager {
 			case 4 -> flashlight = !flashlight;
 			default -> { }
 		}
+		ServerPlayNetworking.send(p, new MaskStatePayload(mask));
 	}
 
 	private static void toggleDoor(boolean left) {
