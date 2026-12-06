@@ -134,21 +134,6 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The point-and-click system should be reusable by other animatronics without forcing them to share Toy Chica's timing or consequences.
   - Exact input handling, spawn-point selection, audio behavior, and timer rules are not yet specified.
 
-### Front-window queue
-
-- **Status:** Planned
-- **Rule:** Only one animatronic may occupy the front office window at a time.
-- **Expected behavior:**
-  1. An animatronic requests permission to appear at the window.
-  2. If the window is empty, it may appear.
-  3. If the window is occupied, the request waits in a queue.
-  4. When the current occupant leaves or disappears, the next queued request may be processed.
-- **Scope:** Shared by all animatronics whose mechanics use the front window, including Endo-01 and Withered Foxy.
-- **Implementation notes:**
-  - The queue is a shared window mechanic, not a separate animatronic.
-  - It must prevent two window animatronics from occupying the window simultaneously.
-  - Queue ordering, duplicate requests, cancellation, and priority rules have not yet been specified.
-
 ### Ventilation network and office entrances
 
 - **Status:** Planned
