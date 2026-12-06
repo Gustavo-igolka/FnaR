@@ -34,6 +34,10 @@ public final class FnafCommands {
 						.then(Commands.literal("add").executes(c -> addCamera(c.getSource())))
 						.then(Commands.literal("clear").executes(c -> clearCameras(c.getSource())))
 						.then(Commands.literal("list").executes(c -> listCameras(c.getSource()))))
+				.then(Commands.literal("window")
+						.then(Commands.literal("set").executes(c -> setWindow(c.getSource())))
+						.then(Commands.literal("clear").executes(c -> clearWindow(c.getSource())))
+						.then(Commands.literal("info").executes(c -> windowInfo(c.getSource()))))
 				.then(Commands.literal("hour")
 						.then(Commands.argument("seconds", IntegerArgumentType.integer(5, 600))
 								.executes(c -> {
@@ -56,6 +60,37 @@ public final class FnafCommands {
 								.executes(c -> clear(c, 1))
 								.then(Commands.argument("route", IntegerArgumentType.integer(1, 9))
 										.executes(c -> clear(c, IntegerArgumentType.getInteger(c, "route")))))));
+	}
+
+	private static int setWindow(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer p = src.getPlayerOrException();
+		FnafData data = FnafData.get(src.getServer());
+		data.windowSpawn = p.blockPosition().immutable();
+		data.setDirty();
+		BlockPos point = data.windowSpawn;
+		src.sendSuccess(() -> Component.literal("Точка переднего окна установлена: "
+				+ point.getX() + " " + point.getY() + " " + point.getZ()), true);
+		return 1;
+	}
+
+	private static int clearWindow(CommandSourceStack src) {
+		FnafData data = FnafData.get(src.getServer());
+		boolean existed = data.windowSpawn != null;
+		data.windowSpawn = null;
+		data.setDirty();
+		src.sendSuccess(() -> Component.literal(existed ? "Точка переднего окна удалена." : "Точка переднего окна не была задана."), true);
+		return existed ? 1 : 0;
+	}
+
+	private static int windowInfo(CommandSourceStack src) {
+		BlockPos point = FnafData.get(src.getServer()).windowSpawn;
+		if (point == null) {
+			src.sendFailure(Component.literal("Точка переднего окна не задана. Встань в нужное место и используй /fnaf window set."));
+			return 0;
+		}
+		src.sendSuccess(() -> Component.literal("Точка переднего окна: "
+				+ point.getX() + " " + point.getY() + " " + point.getZ()), false);
+		return 1;
 	}
 
 	private static int addCamera(CommandSourceStack src) throws CommandSyntaxException {
