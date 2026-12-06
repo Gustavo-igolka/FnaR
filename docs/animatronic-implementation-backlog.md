@@ -232,6 +232,22 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The door state determines whether JJ's encounter is immediately avoided or applies the flashlight-disable effect.
   - The exact AI scaling, appearance conditions, and duration/conditions for restoring flashlight use are not yet specified.
 
+### Puppet (Marionette)
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Cameras, Tablet, Timer, Camera interaction
+- **Status:** Planned
+- **AI difficulty affects:** Music-box charge depletion rate.
+- **Mechanics:**
+  1. The Puppet's box is visible on one of the cameras.
+  2. A music box charge meter is displayed on that camera and gradually depletes.
+  3. If the charge runs out, the Puppet kills the player.
+  4. The player can press a button on the camera displaying the music box to restore its charge to maximum.
+  5. Higher AI difficulty increases the rate at which the music-box charge depletes.
+- **Implementation notes:**
+  - The music-box charge is a persistent timed threat that the player must periodically replenish through the designated camera interaction.
+  - The exact maximum charge duration and depletion rate for each AI level are not yet specified.
+
 ## Shared mechanics
 
 ### Front-window queue
@@ -319,4 +335,5 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Mangle's exact appearance probabilities by AI level and kill-timer durations by AI level.
 - Balloon Boy's AI scaling and the duration/conditions for restoring flashlight use after his encounter.
 - JJ's AI scaling, appearance conditions, and the duration/conditions for restoring flashlight use after her encounter.
+- The Puppet's maximum music-box charge duration and depletion rate for each AI level.
 - What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
