@@ -248,6 +248,23 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The music-box charge is a persistent timed threat that the player must periodically replenish through the designated camera interaction.
   - The exact maximum charge duration and depletion rate for each AI level are not yet specified.
 
+
+### Endo-02
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Ventilation, Office, Audio
+- **Status:** Planned
+- **AI difficulty affects:** Not yet specified.
+- **Mechanics:**
+  1. Endo-02 crawls through the ventilation network toward the office.
+  2. Endo-02 is guaranteed to react to the audio lure (100% response chance) and moves toward its source.
+  3. If Endo-02 reaches the office, nothing can stop it and the player is killed.
+- **Implementation notes:**
+  - Uses the shared ventilation network and office ventilation entrances.
+  - Audio-lure response chance is fixed at 100%; unlike animatronics that ignore or are less affected by the lure, Endo-02 always responds to it.
+  - Reaching the office is an unavoidable lethal outcome; no mask, door, flashlight, or other defensive action can stop Endo-02 at that point.
+  - AI scaling, movement speed, and the exact behavior when the audio lure is activated are not yet specified.
+
 ## Shared mechanics
 
 ### Front-window queue
@@ -336,4 +353,5 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Balloon Boy's AI scaling and the duration/conditions for restoring flashlight use after his encounter.
 - JJ's AI scaling, appearance conditions, and the duration/conditions for restoring flashlight use after her encounter.
 - The Puppet's maximum music-box charge duration and depletion rate for each AI level.
+- Endo-02's AI scaling, ventilation movement speed, and exact audio-lure response behavior.
 - What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
