@@ -36,6 +36,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.ClipContext;
 
 /** Управляет ночью: охранник, двери, время, спавн аниматроников и рулетка. */
 public final class NightManager {
@@ -98,6 +101,7 @@ public final class NightManager {
 		entities.clear();
 		timers.clear();
 		level = null;
+		PlayerActionTracker.reset();
 	}
 
 	// ---------- старт и стоп ----------
@@ -127,6 +131,7 @@ public final class NightManager {
 		power = 100.0;
 		cameraIndex = 0;
 		nightTicks = 0;
+		PlayerActionTracker.reset();
 
 		if (guard != null && post != null) {
 			gx = post.getX() + 0.5;
@@ -174,6 +179,10 @@ public final class NightManager {
 		}
 		clearFlashlightLights();
 		if (cameraAnchor != null) { cameraAnchor.discard(); cameraAnchor = null; }
+		PlayerActionTracker.setTabletOpen(guard == null ? null : guard.getUUID(), false);
+		PlayerActionTracker.setMask(guard == null ? null : guard.getUUID(), false);
+		PlayerActionTracker.setFlashlight(guard == null ? null : guard.getUUID(), false);
+		PlayerActionTracker.setFlashlightTarget(guard == null ? null : guard.getUUID(), PlayerActionTracker.Target.none());
 		mask = false;
 		cameras = false;
 		flashlight = false;
@@ -218,11 +227,18 @@ public final class NightManager {
 		switch (action) {
 			case 0 -> toggleDoor(true);
 			case 1 -> toggleDoor(false);
-			case 2 -> { mask = !mask; if (mask) disableCameras(); }
+			case 2 -> {
+				mask = !mask;
+				if (mask) disableCameras();
+				PlayerActionTracker.setMask(p.getUUID(), mask);
+			}
 			case 3 -> toggleCameras();
 			case 4 -> {
-				if (power > 0.0) flashlight = !flashlight;
-				else p.displayClientMessage(Component.literal("§cНет энергии для фонарика."), true);
+				if (power > 0.0) {
+					flashlight = !flashlight;
+					PlayerActionTracker.setFlashlight(p.getUUID(), flashlight);
+					if (!flashlight) PlayerActionTracker.setFlashlightTarget(p.getUUID(), PlayerActionTracker.Target.none());
+				} else p.displayClientMessage(Component.literal("§cНет энергии для фонарика."), true);
 			}
 			case 5 -> cycleCamera(-1);
 			case 6 -> cycleCamera(1);
@@ -273,13 +289,18 @@ public final class NightManager {
 			return;
 		}
 		mask = false;
+		PlayerActionTracker.setMask(guard.getUUID(), false);
 		cameras = true;
+		PlayerActionTracker.setTabletOpen(guard.getUUID(), true);
 		cameraIndex = 0;
+		PlayerActionTracker.setCameraIndex(guard.getUUID(), cameraIndex);
 		showCamera();
 	}
 
 	private static void disableCameras() {
+		boolean wasOpen = cameras;
 		cameras = false;
+		if (wasOpen) PlayerActionTracker.setTabletOpen(guard == null ? null : guard.getUUID(), false);
 		if (cameraAnchor != null) {
 			cameraAnchor.discard();
 			cameraAnchor = null;
@@ -295,6 +316,7 @@ public final class NightManager {
 			return;
 		}
 		cameraIndex = Math.floorMod(cameraIndex + direction, points.size());
+		PlayerActionTracker.setCameraIndex(guard.getUUID(), cameraIndex);
 		showCamera();
 	}
 
@@ -320,11 +342,48 @@ public final class NightManager {
 				+ " §7(← / → — переключение)"), true);
 	}
 
+	/** Определяет, на какую игровую цель направлен фонарик в текущем виде игрока. */
+	private static PlayerActionTracker.Target findFlashlightTarget(Entity view) {
+		if (cameras) return PlayerActionTracker.Target.camera(cameraIndex);
+
+		Vec3 origin = view.getEyePosition();
+		Vec3 direction = view.getLookAngle().normalize();
+		Vec3 end = origin.add(direction.scale(12.0));
+		BlockHitResult hit = level.clip(new ClipContext(origin, end,
+				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, view));
+		double obstructionDistance = hit.getType() == HitResult.Type.BLOCK
+				? hit.getLocation().distanceTo(origin) : 12.0;
+
+		FnafData data = FnafData.get(level.getServer());
+		if (data.windowSpawn != null) {
+			Vec3 window = Vec3.atCenterOf(data.windowSpawn);
+			double along = window.subtract(origin).dot(direction);
+			if (along >= 0.0 && along <= 12.0) {
+				Vec3 nearest = origin.add(direction.scale(along));
+				double distance = window.distanceTo(nearest);
+				if (distance <= 1.25 && along <= obstructionDistance + 0.05) {
+					return new PlayerActionTracker.Target(PlayerActionTracker.TargetType.FRONT_WINDOW, -1);
+				}
+			}
+		}
+
+		if (hit.getType() == HitResult.Type.BLOCK) {
+			BlockState hitState = level.getBlockState(hit.getBlockPos());
+			if (hitState.getBlock() instanceof OfficeDoorBlock door) {
+				return new PlayerActionTracker.Target(door.isLeft()
+						? PlayerActionTracker.TargetType.LEFT_DOOR
+						: PlayerActionTracker.TargetType.RIGHT_DOOR, -1);
+			}
+		}
+		return PlayerActionTracker.Target.none();
+	}
+
 	/** Обновляет направленный луч фонарика временными невидимыми источниками света. */
 	private static void tickFlashlight() {
 		clearFlashlightLights();
 		if (!flashlight || guard == null || level == null || power <= 0.0) return;
 		Entity view = cameras && cameraAnchor != null ? cameraAnchor : guard;
+		PlayerActionTracker.setFlashlightTarget(guard.getUUID(), findFlashlightTarget(view));
 		Vec3 origin = view.getEyePosition();
 		Vec3 direction = view.getLookAngle().normalize();
 		java.util.Set<BlockPos> placed = new java.util.HashSet<>();
@@ -364,8 +423,11 @@ public final class NightManager {
 		power = Math.max(0.0, power - drainPerSecond / 20.0);
 		if (power <= 0.0) {
 			flashlight = false;
+			PlayerActionTracker.setFlashlight(guard == null ? null : guard.getUUID(), false);
+			PlayerActionTracker.setFlashlightTarget(guard == null ? null : guard.getUUID(), PlayerActionTracker.Target.none());
 			disableCameras();
 			mask = false;
+			PlayerActionTracker.setMask(guard == null ? null : guard.getUUID(), false);
 			if (guard != null) ServerPlayNetworking.send(guard, new MaskStatePayload(false));
 			leftOpen = true;
 			rightOpen = true;
