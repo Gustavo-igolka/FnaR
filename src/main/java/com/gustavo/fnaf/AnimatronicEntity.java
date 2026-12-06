@@ -88,10 +88,7 @@ public class AnimatronicEntity extends PathfinderMob {
 		return path != null && path.canReach();
 	}
 
-	/**
-	 * Проверяет, пересекает ли отрезок между текущей позицией и следующей точкой
-	 * закрытую дверь офиса. Обычные стены и прочие препятствия не вызывают сброс.
-	 */
+	/** Проверяет, пересекает ли отрезок между двумя заданными точками закрытую дверь офиса. */
 	private boolean hasClosedDoorBetween(BlockPos start, BlockPos destination) {
 		double x1 = start.getX() + 0.5;
 		double y1 = start.getY() + 0.5;
@@ -157,8 +154,6 @@ public class AnimatronicEntity extends PathfinderMob {
 			BlockPos next = route.get(index + 1);
 			if (canReach(next)) {
 				stepTo(index + 1);
-			} else if (kind.doorBased && hasClosedDoorBetween(next)) {
-				retreatToStart();
 			}
 		}
 	}
@@ -200,8 +195,6 @@ public class AnimatronicEntity extends PathfinderMob {
 				BlockPos next = route.get(index + 1);
 				if (canReach(next)) {
 					stepTo(index + 1);
-				} else if (kind.doorBased && hasClosedDoorBetween(next)) {
-					retreatToStart();
 				}
 				return;
 			}
