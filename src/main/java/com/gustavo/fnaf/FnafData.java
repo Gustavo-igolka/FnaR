@@ -8,6 +8,8 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -15,6 +17,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 public class FnafData extends SavedData {
 	public final Map<String, List<BlockPos>> routes = new HashMap<>();
 	public final Map<String, Integer> ai = new HashMap<>();
+	public final List<CameraPoint> cameras = new ArrayList<>();
+
+	/** Сохранённая точка наблюдения: координаты и направление взгляда. */
+	public record CameraPoint(double x, double y, double z, float yaw, float pitch) {}
 
 	public static final SavedData.Factory<FnafData> FACTORY =
 			new SavedData.Factory<>(FnafData::new, FnafData::load, null);
@@ -55,6 +61,18 @@ public class FnafData extends SavedData {
 			a.putInt(e.getKey(), e.getValue());
 		}
 		tag.put("ai", a);
+
+		ListTag cameraList = new ListTag();
+		for (CameraPoint point : cameras) {
+			CompoundTag c = new CompoundTag();
+			c.putDouble("x", point.x());
+			c.putDouble("y", point.y());
+			c.putDouble("z", point.z());
+			c.putFloat("yaw", point.yaw());
+			c.putFloat("pitch", point.pitch());
+			cameraList.add(c);
+		}
+		tag.put("cameras", cameraList);
 		return tag;
 	}
 
@@ -68,6 +86,13 @@ public class FnafData extends SavedData {
 		}
 		CompoundTag a = tag.getCompound("ai");
 		for (String key : a.getAllKeys()) data.ai.put(key, a.getInt(key));
+
+		ListTag cameraList = tag.getList("cameras", Tag.TAG_COMPOUND);
+		for (int i = 0; i < cameraList.size(); i++) {
+			CompoundTag c = cameraList.getCompound(i);
+			data.cameras.add(new CameraPoint(c.getDouble("x"), c.getDouble("y"), c.getDouble("z"),
+					c.getFloat("yaw"), c.getFloat("pitch")));
+		}
 		return data;
 	}
 }
