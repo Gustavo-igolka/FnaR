@@ -259,6 +259,7 @@ public final class NightManager {
 			open = rightOpen;
 		}
 		setDoors(left, open);
+		PlayerActionTracker.setDoor(guard == null ? null : guard.getUUID(), left, open);
 		level.playSound(null, post, open ? SoundEvents.IRON_DOOR_OPEN : SoundEvents.IRON_DOOR_CLOSE,
 				SoundSource.BLOCKS, 1.0F, 1.0F);
 	}
