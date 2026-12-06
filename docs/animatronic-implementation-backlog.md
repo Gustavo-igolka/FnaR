@@ -82,9 +82,57 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The mask response and delayed disappearance should be handled as a timed encounter.
   - The exact encounter duration and the consequence of failing to equip the mask are not yet specified.
 
+### Toy Chica
+
+- **First appearance:** Five Nights at Freddy's 2 (2014)
+- **Categories:** Office, Point-and-click
+- **Status:** Planned
+- **AI difficulty affects:** Chance/frequency of triggering the cupcake encounter.
+- **Mechanics:**
+  1. When the player closes the tablet, there is a chance for a cupcake to appear at one of the designated points.
+  2. The cupcake makes sounds to draw the player's attention.
+  3. The player must click the cupcake to make it disappear.
+  4. If the player does not click it before the allotted time expires, Toy Chica kills the player.
+- **Implementation notes:**
+  - The cupcake is the clickable target for the encounter; Toy Chica is the animatronic responsible for the lethal consequence.
+  - The encounter uses a point-and-click interaction rather than the mask, flashlight, doors, or ventilation tools.
+  - Use one of the configured interaction points for the cupcake's appearance.
+  - AI 0 should disable Toy Chica; exact appearance probabilities by AI level are not yet specified.
+  - The number and locations of cupcake spawn points, sound behavior, and response timer are not yet specified.
+
 ---
 
 ## Shared mechanics
+
+### Front-window queue
+
+- **Status:** Planned
+- **Rule:** Only one animatronic may occupy the front office window at a time.
+- **Expected behavior:**
+  1. An animatronic requests permission to appear at the window.
+  2. If the window is empty, it may appear.
+  3. If the window is occupied, the request waits in a queue.
+  4. When the current occupant leaves or disappears, the next queued request may be processed.
+- **Scope:** Shared by all animatronics whose mechanics use the front window, including Endo-01 and Withered Foxy.
+- **Implementation notes:**
+  - The queue is a shared window mechanic, not a separate animatronic.
+  - It must prevent two window animatronics from occupying the window simultaneously.
+  - Queue ordering, duplicate requests, cancellation, and priority rules have not yet been specified.
+
+### Point-and-click threats
+
+- **Status:** Planned
+- **Purpose:** A threat type in which the player must find and click a specific appearing object before a timer expires.
+- **Expected behavior:**
+  1. A threat event can spawn an interactable object at one of the configured points.
+  2. The object can use an audio cue to alert the player to its presence.
+  3. The player must click the correct object to resolve the event.
+  4. If the timer expires before the object is clicked, the responsible animatronic applies its failure consequence, such as killing the player.
+- **Initial use:** Toy Chica's cupcake encounter.
+- **Implementation notes:**
+  - Keep the interaction point and the clickable target identifiable by the game logic.
+  - The point-and-click system should be reusable by other animatronics without forcing them to share Toy Chica's timing or consequences.
+  - Exact input handling, spawn-point selection, audio behavior, and timer rules are not yet specified.
 
 ### Front-window queue
 
@@ -140,6 +188,11 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Withered Foxy's exact failure timeout before he attacks.
 - Withered Bonnie's exact encounter duration.
 - Withered Bonnie's exact consequence for failing to equip the mask.
+- Toy Chica's exact appearance chance for each AI level.
+- Toy Chica's exact response timer before the lethal consequence.
+- Toy Chica's cupcake spawn-point count and exact locations.
+- Toy Chica's cupcake audio behavior (continuous or intermittent, volume/range).
+- Point-and-click input handling and whether clicking is done directly on a world object or through a designated interaction.
 - Front-window queue ordering and whether any animatronic can have priority.
 - Whether window requests should expire or be cancelled when their requesting animatronic is no longer eligible to appear.
 - Ventilation movement speed and route-selection/pathfinding rules.
