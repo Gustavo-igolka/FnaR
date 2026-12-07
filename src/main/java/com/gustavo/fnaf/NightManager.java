@@ -240,10 +240,11 @@ public final class NightManager {
 			case 0 -> toggleDoor(true);
 			case 1 -> toggleDoor(false);
 			case 2 -> {
-				if (tabletOpen) break;
-				mask = !mask;
-				if (mask) disableCameras();
-				PlayerActionTracker.setMask(p.getUUID(), mask);
+				if (!tabletOpen) {
+					mask = !mask;
+					if (mask) disableCameras();
+					PlayerActionTracker.setMask(p.getUUID(), mask);
+				}
 			}
 			case 3 -> showCamerasPage();
 			case 4 -> {
