@@ -626,6 +626,19 @@ public final class NightManager {
 			AnimatronicEntity e = entities.get(a);
 			if (e == null || !e.isAlive()) continue;
 
+			// Виртуальная вентиляция заканчивается физическим появлением в настроенном пустом блоке.
+			if (e.hasReachedVentExit()) {
+				boolean leftExit = e.isAtLeftVentExit();
+				BlockPos spawn = leftExit ? data.leftVentExit : data.rightVentExit;
+				if (spawn != null && level.isEmptyBlock(spawn)) {
+					e.materializeAtVentExit(spawn, leftExit);
+					continue;
+				}
+			}
+			// Пока персонаж находится у вентиляционного выхода, его дальнейшее поведение
+			// принадлежит индивидуальной механике этого аниматроника.
+			if (e.isAtVentExitWorld()) continue;
+
 			int t = timers.merge(a, 1, Integer::sum);
 			if (t < a.intervalTicks) continue;
 			timers.put(a, 0);
