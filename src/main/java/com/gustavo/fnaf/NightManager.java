@@ -343,7 +343,7 @@ public final class NightManager {
 				|| !tabletOpen || tabletPage != 0) return;
 		if (!SharedMechanics.placeVentLure(cell)) return;
 		player.displayClientMessage(Component.literal("§bАудиоловушка установлена: клетка "
-				+ (cell % 5 + 1) + ":" + (cell / 5 + 1)
+				+ VentNetwork.label(cell)
 				+ ". Предыдущая ловушка удалена."), true);
 		sendVentMap();
 	}
