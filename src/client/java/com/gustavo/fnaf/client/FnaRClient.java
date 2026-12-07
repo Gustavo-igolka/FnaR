@@ -40,6 +40,7 @@ public class FnaRClient implements ClientModInitializer {
 	private static int tabletPage = 0;
 	private static int ventConfiguredMask = 0;
 	private static int ventOccupiedMask = 0;
+	private static String ventOccupantIcons = "---------------";
 	private static InputConstants.Key originalInventoryKey;
 	private static InputConstants.Key originalDropKey;
 
@@ -66,6 +67,7 @@ public class FnaRClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(VentMapPayload.TYPE, (payload, ctx) -> {
 			ventConfiguredMask = payload.configuredMask();
 			ventOccupiedMask = payload.occupiedMask();
+			ventOccupantIcons = payload.occupantIcons();
 		});
 
 		ClientPlayNetworking.registerGlobalReceiver(CameraViewPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
@@ -189,11 +191,12 @@ public class FnaRClient implements ClientModInitializer {
 							: (ventConfiguredMask & (1 << index)) != 0 ? 0xFF285667 : 0xFF263B48;
 					gui.fill(cx, cy, cx + cell, cy + cell, fill);
 					gui.fill(cx, cy, cx + cell, cy + 1, 0xFF547080);
-					String cellLabel = (ventOccupiedMask & (1 << index)) != 0 ? "●" : (col + 1) + ":" + (row + 1);
+					char occupantIcon = index < ventOccupantIcons.length() ? ventOccupantIcons.charAt(index) : '-';
+					String cellLabel = occupantIcon != '-' ? Character.toString(occupantIcon) : (col + 1) + ":" + (row + 1);
 					gui.drawCenteredString(Minecraft.getInstance().font, cellLabel, cx + cell / 2, cy + cell / 2 - 4, 0xFFB8D7E5);
 				}
 			}
-			gui.drawCenteredString(Minecraft.getInstance().font, "Сеть 5 × 3 · синие — настроены · ● — заняты", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
+			gui.drawCenteredString(Minecraft.getInstance().font, "Сеть 5 × 3 · синие — настроены · буквы — аниматроники", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
 		} else {
 			gui.drawCenteredString(Minecraft.getInstance().font, "РЕЖИМ КАМЕР", x + panelW / 2, y + 95, 0xFF55DDAA);
 			gui.drawCenteredString(Minecraft.getInstance().font, "← / → — смена камеры", x + panelW / 2, y + 113, 0xFFFFFFFF);
