@@ -78,7 +78,9 @@ public final class SharedMechanics {
 		if (entity.equals(ventOccupants[cell])) return true;
 		Integer current = ventCellsByEntity.get(entity);
 		if (current != null && current != cell) return false;
-		if (ventOccupants[cell] == null && ventQueues[cell].isEmpty()) {
+		if (ventOccupants[cell] == null
+				&& (ventQueues[cell].isEmpty() || entity.equals(ventQueues[cell].peek()))) {
+			ventQueues[cell].remove(entity);
 			ventOccupants[cell] = entity;
 			ventCellsByEntity.put(entity, cell);
 			return true;
@@ -92,9 +94,7 @@ public final class SharedMechanics {
 		ventQueues[cell].remove(entity);
 		if (entity.equals(ventOccupants[cell])) {
 			ventCellsByEntity.remove(entity);
-			UUID next = ventQueues[cell].poll();
-			ventOccupants[cell] = next;
-			if (next != null) ventCellsByEntity.put(next, cell);
+			ventOccupants[cell] = null;
 		}
 	}
 
@@ -128,14 +128,10 @@ public final class SharedMechanics {
 			ventQueues[nextCell].poll();
 		}
 
+		ventQueues[nextCell].remove(entity);
 		ventOccupants[nextCell] = entity;
 		ventOccupants[currentCell] = null;
 		ventCellsByEntity.put(entity, nextCell);
-		UUID waiting = ventQueues[currentCell].poll();
-		if (waiting != null) {
-			ventOccupants[currentCell] = waiting;
-			ventCellsByEntity.put(waiting, currentCell);
-		}
 		return true;
 	}
 
