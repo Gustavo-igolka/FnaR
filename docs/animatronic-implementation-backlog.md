@@ -21,33 +21,38 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 - **First appearance:** Five Nights at Freddy's (2014)
 - **Categories:** Mask-based, Office
-- **Status:** Planned
+- **Status:** Implemented (in-game testing required)
 - **AI difficulty affects:** Appearance frequency.
 - **Mechanics:**
-  1. When the player closes the tablet, there is a chance for Golden Freddy to appear.
-  2. If he appears, the player must quickly put on the mask.
-  3. Equipping the mask makes Golden Freddy disappear immediately.
+  1. Every time the player closes the tablet, roll a chance of AI / 40.
+  2. On success, Golden Freddy appears in the office.
+  3. The player has 3 seconds to react.
+  4. Equipping the mask makes Golden Freddy disappear immediately.
+  5. Opening the tablet while Golden Freddy is present or allowing the 3-second timer to expire kills the player immediately.
+  6. AI 0 disables the encounter.
 - **Implementation notes:**
-  - Use the player-action event for tablet closure to trigger the appearance chance.
-  - Use the mask-equipped event to remove Golden Freddy immediately.
-  - AI 0 should disable him; exact appearance probabilities by AI level are not yet specified.
-  - Golden Freddy is an Office animatronic, not a window occupant.
+  - Golden Freddy is encounter-based and does not require a movement route.
+  - The encounter is removed immediately by the mask; it is lethal if the tablet is opened or the timer expires.
+  - Uses the office position in front of the guard.
 
 ### Endo-01
 
 - **First appearance:** Five Nights at Freddy's (2014)
-- **Categories:** Office, Flashlight
-- **Status:** Planned
+- **Categories:** Office, Flashlight, Front Window
+- **Status:** Implemented (in-game testing required)
 - **AI difficulty affects:** Appearance frequency.
 - **Mechanics:**
-  1. Endo-01 appears at the front office window.
-  2. If the player shines the flashlight on him, the player is killed.
-  3. Endo-01 disappears automatically after several seconds.
+  1. Every 10 seconds, roll a chance of AI / 30.
+  2. On success, Endo-01 requests the shared front-window slot. If the window is occupied, he waits in the FIFO queue instead of cancelling the appearance.
+  3. When the slot becomes available, Endo-01 appears with his head lowered.
+  4. After 2 seconds, he raises his head toward the player and remains for 5 seconds.
+  5. If the flashlight is aimed at the front window while his head is raised, he kills the player immediately.
+  6. If not illuminated, he leaves after the 5-second raised-head phase.
+  7. AI 0 disables the encounter.
 - **Implementation notes:**
-  - Use the configured front-window spawn point.
-  - The flashlight interaction must detect Endo-01 as its target and trigger the lethal outcome.
-  - Exact appearance probabilities and the duration before disappearing are not yet specified.
-  - Endo-01 uses the shared front-window queue; he must not appear if another animatronic currently occupies the window.
+  - Waiting in the front-window queue does not consume the 2+5 second encounter timer.
+  - The flashlight target must resolve to the front window; simply having the flashlight enabled while aimed elsewhere is safe.
+  - Uses the configured `/fnaf window set` spawn point.
 
 ### Withered Foxy
 

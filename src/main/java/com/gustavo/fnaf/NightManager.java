@@ -27,6 +27,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -75,6 +76,12 @@ public final class NightManager {
 	private static int hourSeconds = 60;
 	private static int routeVisualizationTicks = 0;
 
+	// Encounter-based FNaF 1 characters.
+	private static int goldenFreddyTicks = 0;
+	private static int endoRollTicks = 0;
+	private static int endoEncounterTicks = -1;
+	private static boolean endoWaitingForWindow = false;
+
 	private NightManager() {}
 
 	// ---------- доступ к состоянию (для будущих аниматроников) ----------
@@ -105,6 +112,10 @@ public final class NightManager {
 		guard = null;
 		entities.clear();
 		timers.clear();
+		goldenFreddyTicks = 0;
+		endoRollTicks = 0;
+		endoEncounterTicks = -1;
+		endoWaitingForWindow = false;
 		level = null;
 		PlayerActionTracker.reset();
 		SharedMechanics.reset();
@@ -140,6 +151,10 @@ public final class NightManager {
 		cameraIndex = 0;
 		nightTicks = 0;
 		PlayerActionTracker.reset();
+		goldenFreddyTicks = 0;
+		endoRollTicks = 0;
+		endoEncounterTicks = -1;
+		endoWaitingForWindow = false;
 
 		if (guard != null && post != null) {
 			gx = post.getX() + 0.5;
@@ -156,6 +171,7 @@ public final class NightManager {
 
 		List<Animatronic> missing = new ArrayList<>();
 		for (Animatronic a : Animatronic.values()) {
+			if (a.encounterBased) continue;
 			List<net.minecraft.core.BlockPos> route = pickRoute(data, a, lvl);
 			if (route == null) {
 				missing.add(a);
@@ -179,6 +195,10 @@ public final class NightManager {
 		for (AnimatronicEntity e : entities.values()) e.discard();
 		entities.clear();
 		timers.clear();
+		goldenFreddyTicks = 0;
+		endoRollTicks = 0;
+		endoEncounterTicks = -1;
+		endoWaitingForWindow = false;
 		if (guard != null) {
 			unfreeze(guard);
 			ServerPlayNetworking.send(guard, new GuardStatePayload(false));
@@ -242,7 +262,10 @@ public final class NightManager {
 			case 2 -> {
 				if (!tabletOpen) {
 					mask = !mask;
-					if (mask) disableCameras();
+					if (mask) {
+						disableCameras();
+						removeGoldenFreddy();
+					}
 					PlayerActionTracker.setMask(p.getUUID(), mask);
 				}
 			}
@@ -298,7 +321,13 @@ public final class NightManager {
 			tabletOpen = false;
 			disableCameras();
 			PlayerActionTracker.setTabletOpen(guard.getUUID(), false);
+			trySpawnGoldenFreddy();
 		} else {
+			AnimatronicEntity golden = entities.get(Animatronic.GOLDEN_FREDDY);
+			if (golden != null && golden.isAlive()) {
+				scare(golden);
+				return;
+			}
 			tabletOpen = true;
 			tabletPage = 0;
 			PlayerActionTracker.setTabletOpen(guard.getUUID(), true);
@@ -329,6 +358,8 @@ public final class NightManager {
 					case CHICA -> 'C';
 					case FREDDY -> 'F';
 					case FOXY -> 'X';
+					case GOLDEN_FREDDY -> 'G';
+					case ENDO_01 -> 'E';
 				};
 				icons.setCharAt(cell, icon);
 				break;
@@ -542,6 +573,118 @@ public final class NightManager {
 		showTitle(g, "§4§l" + name, "§cТы проиграл");
 	}
 
+	// ---------- encounter-based аниматроники ----------
+
+	/** Проверка Golden Freddy выполняется при каждом закрытии планшета. */
+	private static void trySpawnGoldenFreddy() {
+		if (guard == null || post == null || entities.containsKey(Animatronic.GOLDEN_FREDDY)) return;
+		FnafData data = FnafData.get(guard.getServer());
+		int ai = data.getAi(Animatronic.GOLDEN_FREDDY);
+		int roll = level.random.nextInt(Animatronic.GOLDEN_FREDDY.chanceDenominator) + 1;
+		boolean hit = ai > 0 && roll <= ai;
+		if (debug) {
+			guard.displayClientMessage(Component.literal("§7[FNAF] Golden Freddy: выпало " + roll
+					+ " (ИИ " + ai + "/40) — " + (hit ? "§aпоявление" : "§cнет появления")), false);
+		}
+		if (!hit) return;
+
+		AnimatronicEntity entity = ModRegistry.ENTITIES.get(Animatronic.GOLDEN_FREDDY).create(level);
+		if (entity == null) return;
+		Vec3 look = guard.getLookAngle();
+		entity.moveTo(guard.getX() + look.x * 1.35, guard.getY(), guard.getZ() + look.z * 1.35,
+				guard.getYRot(), 0.0F);
+		level.addFreshEntity(entity);
+		entities.put(Animatronic.GOLDEN_FREDDY, entity);
+		goldenFreddyTicks = 3 * 20;
+	}
+
+	private static void removeGoldenFreddy() {
+		AnimatronicEntity entity = entities.remove(Animatronic.GOLDEN_FREDDY);
+		goldenFreddyTicks = 0;
+		if (entity != null) entity.discard();
+	}
+
+	/** Endo-01 делает попытку появления каждые 10 секунд и сохраняет место в очереди окна. */
+	private static void trySpawnEndo(FnafData data) {
+		if (guard == null || entities.containsKey(Animatronic.ENDO_01) || data.windowSpawn == null) return;
+		int ai = data.getAi(Animatronic.ENDO_01);
+		int roll = level.random.nextInt(Animatronic.ENDO_01.chanceDenominator) + 1;
+		boolean hit = ai > 0 && roll <= ai;
+		if (debug) {
+			guard.displayClientMessage(Component.literal("§7[FNAF] Endo-01: выпало " + roll
+					+ " (ИИ " + ai + "/30) — " + (hit ? "§aпоявление" : "§cнет появления")), false);
+		}
+		if (!hit) return;
+
+		AnimatronicEntity entity = ModRegistry.ENTITIES.get(Animatronic.ENDO_01).create(level);
+		if (entity == null) return;
+		entity.moveTo(data.windowSpawn.getX() + 0.5, data.windowSpawn.getY(),
+				data.windowSpawn.getZ() + 0.5, 0.0F, 0.0F);
+		entity.setPose(Pose.CROUCHING);
+		level.addFreshEntity(entity);
+		entities.put(Animatronic.ENDO_01, entity);
+		endoEncounterTicks = -1;
+		endoWaitingForWindow = !entity.requestFrontWindow();
+		if (endoWaitingForWindow) {
+			entity.setInvisible(true);
+		} else {
+			entity.setInvisible(false);
+			endoEncounterTicks = 0;
+		}
+	}
+
+	/** Ожидание окна не расходует время встречи: 2 секунды опущенной головы + 5 секунд угрозы. */
+	private static boolean tickEndo() {
+		AnimatronicEntity entity = entities.get(Animatronic.ENDO_01);
+		if (entity == null || !entity.isAlive()) return false;
+		if (endoWaitingForWindow) {
+			if (!entity.isFrontWindowOccupant()) return false;
+			endoWaitingForWindow = false;
+			endoEncounterTicks = 0;
+			entity.setInvisible(false);
+			entity.setPose(Pose.CROUCHING);
+		}
+		if (endoEncounterTicks < 0) return false;
+		endoEncounterTicks++;
+		if (endoEncounterTicks >= 2 * 20) {
+			entity.setPose(Pose.STANDING);
+			PlayerActionTracker.Snapshot state = PlayerActionTracker.getState();
+			if (state.flashlightOn()
+					&& state.flashlightTarget().type() == PlayerActionTracker.TargetType.FRONT_WINDOW) {
+				scare(entity);
+				return true;
+			}
+		}
+		if (endoEncounterTicks >= 7 * 20) {
+			entities.remove(Animatronic.ENDO_01);
+			entity.discard();
+			endoEncounterTicks = -1;
+			endoWaitingForWindow = false;
+		}
+		return false;
+	}
+
+	private static boolean tickEncounters(FnafData data) {
+		AnimatronicEntity golden = entities.get(Animatronic.GOLDEN_FREDDY);
+		if (golden != null && golden.isAlive()) {
+			if (mask) {
+				removeGoldenFreddy();
+			} else if (--goldenFreddyTicks <= 0) {
+				scare(golden);
+				return true;
+			}
+		}
+
+		if (entities.get(Animatronic.ENDO_01) == null) {
+			endoRollTicks++;
+			if (endoRollTicks >= 10 * 20) {
+				endoRollTicks = 0;
+				trySpawnEndo(data);
+			}
+		}
+		return tickEndo();
+	}
+
 	// ---------- аниматроники ----------
 
 	/** Для Фредди выбирается случайный из заданных маршрутов. */
@@ -622,7 +765,10 @@ public final class NightManager {
 			}
 		}
 
+		if (guard != null && tickEncounters(data)) return;
+
 		for (Animatronic a : Animatronic.values()) {
+			if (a.encounterBased) continue;
 			AnimatronicEntity e = entities.get(a);
 			if (e == null || !e.isAlive()) continue;
 

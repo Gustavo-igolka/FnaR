@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 
 public final class FnafCommands {
 	private static final SuggestionProvider<CommandSourceStack> NAMES = (ctx, builder) ->
-			SharedSuggestionProvider.suggest(List.of("bonnie", "chica", "freddy", "foxy"), builder);
+			SharedSuggestionProvider.suggest(List.of("bonnie", "chica", "freddy", "foxy", "golden_freddy", "endo_01"), builder);
 
 	private FnafCommands() {}
 
@@ -58,7 +58,7 @@ public final class FnafCommands {
 								})))
 				.then(Commands.literal("ai")
 						.then(Commands.argument("name", StringArgumentType.word()).suggests(NAMES)
-								.then(Commands.argument("value", IntegerArgumentType.integer(1, 20))
+								.then(Commands.argument("value", IntegerArgumentType.integer(0, 20))
 										.executes(c -> setAi(c, IntegerArgumentType.getInteger(c, "value"))))))
 				.then(Commands.literal("select")
 						.then(Commands.argument("name", StringArgumentType.word()).suggests(NAMES)
@@ -182,7 +182,7 @@ public final class FnafCommands {
 	private static Animatronic parse(CommandContext<CommandSourceStack> c) {
 		Animatronic a = Animatronic.byId(StringArgumentType.getString(c, "name"));
 		if (a == null) {
-			c.getSource().sendFailure(Component.literal("Неизвестный аниматроник. Есть: bonnie, chica, freddy, foxy"));
+			c.getSource().sendFailure(Component.literal("Неизвестный аниматроник. Есть: bonnie, chica, freddy, foxy, golden_freddy, endo_01"));
 		}
 		return a;
 	}
@@ -220,13 +220,17 @@ public final class FnafCommands {
 		Animatronic a = parse(c);
 		if (a == null) return 0;
 		FnafData.get(c.getSource().getServer()).setAi(a, value);
-		c.getSource().sendSuccess(() -> Component.literal(a.title + ": интеллект " + value + " (шанс " + value + " из 20)"), true);
+		c.getSource().sendSuccess(() -> Component.literal(a.title + ": интеллект " + value + (a.chanceDenominator > 0 ? " (шанс " + value + "/" + a.chanceDenominator + ")" : " (шанс " + value + " из 20)")), true);
 		return 1;
 	}
 
 	private static int select(CommandContext<CommandSourceStack> c, int route) throws CommandSyntaxException {
 		Animatronic a = parse(c);
 		if (a == null) return 0;
+		if (a.encounterBased) {
+			c.getSource().sendFailure(Component.literal(a.title + " не использует маршрут."));
+			return 0;
+		}
 		int n = a == Animatronic.FREDDY ? route : 1;
 		ServerPlayer p = c.getSource().getPlayerOrException();
 		NightManager.select(p.getUUID(), new NightManager.Selection(a, n));
@@ -238,6 +242,10 @@ public final class FnafCommands {
 	private static int clear(CommandContext<CommandSourceStack> c, int route) {
 		Animatronic a = parse(c);
 		if (a == null) return 0;
+		if (a.encounterBased) {
+			c.getSource().sendFailure(Component.literal(a.title + " не использует маршрут."));
+			return 0;
+		}
 		FnafData data = FnafData.get(c.getSource().getServer());
 		data.routeMutable(a.routeKey(route)).clear();
 		c.getSource().sendSuccess(() -> Component.literal("Маршрут очищен: " + a.title), true);
@@ -247,6 +255,11 @@ public final class FnafCommands {
 	private static int info(CommandSourceStack src) {
 		FnafData data = FnafData.get(src.getServer());
 		for (Animatronic a : Animatronic.values()) {
+			if (a.encounterBased) {
+				String line = a.title + ": ИИ " + data.getAi(a) + ", шанс AI/" + a.chanceDenominator + ", специальная встреча";
+				src.sendSuccess(() -> Component.literal(line), false);
+				continue;
+			}
 			StringBuilder sb = new StringBuilder(a.title + ": ИИ " + data.getAi(a) + ", интервал " + (a.intervalTicks / 20) + " с, точек: ");
 			int max = a == Animatronic.FREDDY ? 9 : 1;
 			boolean first = true;

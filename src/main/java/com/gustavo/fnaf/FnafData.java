@@ -35,7 +35,7 @@ public class FnafData extends SavedData {
 	}
 
 	public int getAi(Animatronic a) {
-		return ai.getOrDefault(a.id, Animatronic.DEFAULT_AI);
+		return ai.getOrDefault(a.id, a.defaultAi);
 	}
 
 	public void setAi(Animatronic a, int value) {
