@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -111,8 +112,12 @@ public class AnimatronicEntity extends PathfinderMob {
 
 		for (BlockPos pos : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
 			BlockState state = level().getBlockState(pos);
-			if (!(state.getBlock() instanceof OfficeDoorBlock)
-					|| state.getValue(OfficeDoorBlock.OPEN)) continue;
+			if (!(state.getBlock() instanceof OfficeDoorBlock door)) continue;
+			SharedMechanics.DoorSide side = door.isLeft()
+					? SharedMechanics.DoorSide.LEFT : SharedMechanics.DoorSide.RIGHT;
+			boolean obstructed = !state.getValue(OfficeDoorBlock.OPEN)
+					|| SharedMechanics.isDoorBlocked(side, getUUID());
+			if (!obstructed) continue;
 
 			double px = pos.getX() + 0.5 - x1;
 			double py = pos.getY() + 0.5 - y1;
@@ -226,6 +231,12 @@ public class AnimatronicEntity extends PathfinderMob {
 			stuck = 0;
 			if (canReach(target)) teleportTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
 		}
+	}
+
+	@Override
+	public void remove(RemovalReason reason) {
+		SharedMechanics.releaseAll(getUUID());
+		super.remove(reason);
 	}
 
 	@Override
