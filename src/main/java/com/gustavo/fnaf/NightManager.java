@@ -333,7 +333,18 @@ public final class NightManager {
 				break;
 			}
 		}
-		ServerPlayNetworking.send(guard, new VentMapPayload(configured, occupied, icons.toString()));
+		ServerPlayNetworking.send(guard, new VentMapPayload(configured, occupied, icons.toString(), SharedMechanics.getActiveVentLureCell()));
+	}
+
+	/** Устанавливает/перемещает единственную аудиоловушку по команде с планшета. */
+	public static void placeVentLure(ServerPlayer player, int cell) {
+		if (!running || guard == null || !guard.getUUID().equals(player.getUUID())
+				|| !tabletOpen || tabletPage != 0) return;
+		if (!SharedMechanics.placeVentLure(cell)) return;
+		player.displayClientMessage(Component.literal("§bАудиоловушка установлена: клетка "
+				+ (cell % 5 + 1) + ":" + (cell / 5 + 1)
+				+ ". Предыдущая ловушка удалена."), true);
+		sendVentMap();
 	}
 
 	private static void showCamerasPage() {
