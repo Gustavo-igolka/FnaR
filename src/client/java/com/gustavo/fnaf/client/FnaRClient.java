@@ -137,6 +137,15 @@ public class FnaRClient implements ClientModInitializer {
 			if (camera != null && mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
 		}
 		long window = mc.getWindow().getWindow();
+		boolean mouseDown = mc.mouseHandler.isLeftPressed();
+		if (tabletOpen && tabletPage == 0 && mouseDown && !wasMouseDown) {
+			int selectedCell = getVentCellAtMouse(mc);
+			if (selectedCell >= 0) {
+				ClientPlayNetworking.send(new VentLurePlacePayload(selectedCell));
+				ventLureCell = selectedCell;
+			}
+		}
+		wasMouseDown = mouseDown;
 		for (int i = 0; i < KEYS.length; i++) {
 			boolean down = InputConstants.isKeyDown(window, KEYS[i]);
 			if (down && !wasDown[i]) {
@@ -165,6 +174,31 @@ public class FnaRClient implements ClientModInitializer {
 			}
 			wasTabletKeyDown[i] = down;
 		}
+	}
+
+	/** Возвращает клетку сетки под курсором, если игрок нажал внутри карты вентиляции. */
+	private static int getVentCellAtMouse(Minecraft mc) {
+		int w = mc.getWindow().getGuiScaledWidth();
+		int h = mc.getWindow().getGuiScaledHeight();
+		int panelW = Math.min(300, w - 24);
+		int panelH = Math.min(210, h - 24);
+		int x = (w - panelW) / 2;
+		int y = (h - panelH) / 2;
+		int cell = Math.min(42, (panelW - 28) / 5);
+		int gap = 3;
+		int total = cell * 5 + gap * 4;
+		int sx = x + (panelW - total) / 2;
+		int sy = y + 52;
+		double mx = mc.mouseHandler.xpos() * w / mc.getWindow().getWidth();
+		double my = mc.mouseHandler.ypos() * h / mc.getWindow().getHeight();
+		for (int row = 0; row < 3; row++) {
+			for (int col = 0; col < 5; col++) {
+				int cx = sx + col * (cell + gap);
+				int cy = sy + row * (cell + gap);
+				if (mx >= cx && mx < cx + cell && my >= cy && my < cy + cell) return row * 5 + col;
+			}
+		}
+		return -1;
 	}
 
 	/** Планшетный интерфейс: переключение между картой вентиляции и камерами. */
