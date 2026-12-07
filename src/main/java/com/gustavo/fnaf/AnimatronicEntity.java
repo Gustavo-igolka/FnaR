@@ -86,6 +86,7 @@ public class AnimatronicEntity extends PathfinderMob {
 		ventAtExit = false;
 		ventPath = List.of();
 		ventPathIndex = 0;
+		ventMoveCooldown = 0;
 		this.route = List.copyOf(newRoute);
 		this.index = 0;
 		this.foxyPhase = 0;
@@ -94,60 +95,64 @@ public class AnimatronicEntity extends PathfinderMob {
 		this.target = route.isEmpty() ? null : route.get(0);
 	}
 
-	/** Запускает автоматическое движение по вентиляционной сетке от верхнего входа к выбранному выходу. */
+	/** Запускает движение по виртуальной вентиляционной сетке без перемещения сущности в мире. */
 	public boolean startVentRoute(int entryColumn, boolean leftExit) {
-		if (!(level() instanceof ServerLevel serverLevel)) return false;
-		FnafData data = FnafData.get(serverLevel.getServer());
 		List<Integer> path = VentNetwork.findPathFromTop(entryColumn, leftExit);
 		if (path.isEmpty()) return false;
-		for (int cell : path) if (!data.ventPoints.containsKey(cell)) return false;
-
 		SharedMechanics.releaseAll(getUUID());
+		getNavigation().stop();
 		ventPath = path;
 		ventPathIndex = 0;
 		ventMode = true;
 		ventAtExit = false;
-		target = data.ventPoints.get(path.get(0));
+		ventMoveCooldown = 0;
 		boolean entered = SharedMechanics.requestVentCell(getUUID(), path.get(0));
-		if (entered) navigateVent();
-		else getNavigation().stop();
-		return true;
+		return entered || SharedMechanics.isWaitingForVentCell(getUUID(), path.get(0));
 	}
 
-	private void navigateVent() {
-		if (target == null) return;
-		getNavigation().moveTo(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5, 1.0);
-	}
+	private int ventMoveCooldown = 0;
 
+	/** Один логический шаг по сетке; координаты сущности Minecraft не меняются. */
 	private void tickVentMovement() {
-		if (!(level() instanceof ServerLevel serverLevel) || ventPath.isEmpty()) return;
+		if (ventPath.isEmpty() || ventAtExit) return;
 		int currentCell = ventPath.get(ventPathIndex);
 		if (SharedMechanics.getVentCell(getUUID()) != currentCell) {
-			// Для входной ячейки ожидаем свою очередь; переходы между ячейками обрабатываются ниже.
-			if (!SharedMechanics.isWaitingForVentCell(getUUID(), currentCell)
-					|| !SharedMechanics.requestVentCell(getUUID(), currentCell)) return;
-			navigateVent();
-		}
-		if (target == null) return;
-		double distance = distanceToSqr(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5);
-		if (distance <= 0.8) {
-			if (ventPathIndex >= ventPath.size() - 1) {
-				ventAtExit = true;
-				getNavigation().stop();
-				return;
-			}
-			int nextCell = ventPath.get(ventPathIndex + 1);
-			if (SharedMechanics.tryAdvanceVentCell(getUUID(), currentCell, nextCell)) {
-				ventPathIndex++;
-				target = FnafData.get(serverLevel.getServer()).ventPoints.get(nextCell);
-				navigateVent();
-			} else {
-				getNavigation().stop();
-			}
+			SharedMechanics.requestVentCell(getUUID(), currentCell);
 			return;
 		}
-		if (tickCount % 10 == 0 && getNavigation().isDone()) navigateVent();
+		if (ventMoveCooldown > 0) {
+			ventMoveCooldown--;
+			return;
+		}
+		if (ventPathIndex >= ventPath.size() - 1) {
+			ventAtExit = true;
+			return;
+		}
+		int nextCell = ventPath.get(ventPathIndex + 1);
+		if (SharedMechanics.tryAdvanceVentCell(getUUID(), currentCell, nextCell)) {
+			ventPathIndex++;
+			ventMoveCooldown = 20;
+			if (VentNetwork.isExit(nextCell)) ventAtExit = true;
+		}
 	}
+
+	public int getVentCell() {
+		return ventMode ? SharedMechanics.getVentCell(getUUID()) : -1;
+	}
+
+	public boolean isInVentilation() {
+		return ventMode;
+	}
+
+	public void leaveVentilation() {
+		SharedMechanics.releaseAll(getUUID());
+		ventMode = false;
+		ventAtExit = false;
+		ventPath = List.of();
+		ventPathIndex = 0;
+		ventMoveCooldown = 0;
+	}
+
 
 	/** Сила звука аудиоловушки в текущей клетке: 2 — центр, 1 — край области 3×3, 0 — вне неё. */
 	public int getVentAudioLureStrength() {
