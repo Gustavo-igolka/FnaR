@@ -548,6 +548,62 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - Ventilation movement is automatic; tools influence movement rather than allowing the player to move animatronics manually.
   - Exact movement speed, route-selection rules, audio-lure radius/duration/cooldown, and each animatronic's response are not yet specified.
 
+
+### Ventilation passage queue
+
+- **Status:** Planned
+- **Purpose:** Prevent multiple animatronics from occupying or passing through the same narrow ventilation passage at the same time.
+- **Expected behavior:**
+  1. An animatronic attempts to enter or pass through a ventilation passage.
+  2. If the passage is occupied by another animatronic, the incoming animatronic waits.
+  3. Once the occupying animatronic leaves the passage, the next waiting animatronic may proceed.
+- **Scope:** Shared by animatronics that travel through the ventilation network.
+- **Implementation notes:**
+  - Waiting animatronics should retain their movement target and resume movement when the passage becomes available.
+  - The system must prevent overlapping occupancy and handle an animatronic being disabled, removed, or rerouted while waiting.
+  - Exact queue ordering, passage reservation boundaries, and cancellation rules are not yet specified.
+
+### Door occupancy and blocking
+
+- **Status:** Planned
+- **Purpose:** Allow selected animatronics to occupy or block a doorway, preventing other animatronics from using that door while it is blocked.
+- **Expected behavior:**
+  1. An animatronic with a door-blocking behavior occupies or blocks a designated door.
+  2. Other animatronics that need to pass through that door cannot pass while it is blocked.
+  3. They wait until the door becomes available, or follow their own specified alternative behavior.
+- **Scope:** Only animatronics explicitly assigned this behavior will block doors; this is a lightweight occupancy/blocking rule, not a full door queue equivalent to the front-window or ventilation queues.
+- **Implementation notes:**
+  - Door blocking must be shared state so all relevant animatronics recognize the same obstruction.
+  - Which animatronics can block doors, how they release a door, and what waiting animatronics do if another route is available remain to be specified.
+
+### Guard protection interval after an attack
+
+- **Status:** Planned
+- **Purpose:** Give the guard a short recovery interval after a dangerous encounter so separate threats do not hit back-to-back with no reaction window.
+- **Expected behavior:**
+  1. When a qualifying dangerous encounter/attack is resolved, a temporary protection interval begins.
+  2. During the interval, a new threat must not immediately kill the guard.
+  3. When the interval ends, normal threat consequences apply again.
+- **Initial target duration:** Approximately **3 seconds**; this is a proposed starting value and may be adjusted during balancing.
+- **Implementation notes:**
+  - Treat protection as a shared guard-level system rather than implementing independent, conflicting timers in each animatronic.
+  - Protection should prevent an immediate consecutive lethal outcome, not automatically freeze animatronics or cancel their movement and behavior.
+  - The exact events that start protection, whether repeated events refresh the timer, and which threat effects are blocked remain to be specified.
+
+### Debug movement-path visualization
+
+- **Status:** Planned
+- **Purpose:** Make animatronic movement easier to inspect while spectating and debugging.
+- **Expected behavior:**
+  1. The spectator takes/holds the movement debug wand.
+  2. The wand's selected animatronic is used as the visualization target.
+  3. The selected animatronic's current movement path is highlighted in the world.
+  4. The visualization updates when that animatronic's path changes.
+- **Implementation notes:**
+  - The visualization must correspond to the animatronic currently selected by the wand, not every animatronic.
+  - Show the current route/path used by movement logic; do not invent a route when no valid path exists.
+  - Exact highlight style, waypoint display, refresh behavior, and handling of an unavailable path are not yet specified.
+
 ---
 
 - Nightmare Freddy's Freddle spawn locations, accumulation threshold, timer duration, and AI scaling.
