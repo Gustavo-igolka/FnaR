@@ -18,6 +18,8 @@ public class FnafData extends SavedData {
 	public final Map<String, List<BlockPos>> routes = new HashMap<>();
 	public final Map<String, Integer> ai = new HashMap<>();
 	public final List<CameraPoint> cameras = new ArrayList<>();
+	/** Мировые координаты центров 15 ячеек вентиляционной сетки (row * 5 + column). */
+	public final Map<Integer, BlockPos> ventPoints = new HashMap<>();
 	/** Точка появления аниматроников у переднего окна. */
 	public BlockPos windowSpawn;
 
@@ -75,6 +77,11 @@ public class FnafData extends SavedData {
 			cameraList.add(c);
 		}
 		tag.put("cameras", cameraList);
+		CompoundTag vents = new CompoundTag();
+		for (Map.Entry<Integer, BlockPos> entry : ventPoints.entrySet()) {
+			vents.putLong(Integer.toString(entry.getKey()), entry.getValue().asLong());
+		}
+		tag.put("ventPoints", vents);
 		if (windowSpawn != null) tag.putLong("windowSpawn", windowSpawn.asLong());
 		return tag;
 	}
@@ -95,6 +102,13 @@ public class FnafData extends SavedData {
 			CompoundTag c = cameraList.getCompound(i);
 			data.cameras.add(new CameraPoint(c.getDouble("x"), c.getDouble("y"), c.getDouble("z"),
 					c.getFloat("yaw"), c.getFloat("pitch")));
+		}
+		CompoundTag vents = tag.getCompound("ventPoints");
+		for (String key : vents.getAllKeys()) {
+			try {
+				int cell = Integer.parseInt(key);
+				if (cell >= 0 && cell < 15) data.ventPoints.put(cell, BlockPos.of(vents.getLong(key)));
+			} catch (NumberFormatException ignored) { }
 		}
 		if (tag.contains("windowSpawn")) data.windowSpawn = BlockPos.of(tag.getLong("windowSpawn"));
 		return data;
