@@ -606,7 +606,7 @@ public final class NightManager {
 
 	/** Endo-01 делает попытку появления каждые 10 секунд и сохраняет место в очереди окна. */
 	private static void trySpawnEndo(FnafData data) {
-		if (guard == null || entities.containsKey(Animatronic.ENDO_01) || data.windowSpawn == null) return;
+		if (guard == null) return;
 		int ai = data.getAi(Animatronic.ENDO_01);
 		int roll = level.random.nextInt(Animatronic.ENDO_01.chanceDenominator) + 1;
 		boolean hit = ai > 0 && roll <= ai;
@@ -614,7 +614,7 @@ public final class NightManager {
 			guard.displayClientMessage(Component.literal("§7[FNAF] Endo-01: выпало " + roll
 					+ " (ИИ " + ai + "/30) — " + (hit ? "§aпоявление" : "§cнет появления")), false);
 		}
-		if (!hit) return;
+		if (!hit || entities.containsKey(Animatronic.ENDO_01) || data.windowSpawn == null) return;
 
 		AnimatronicEntity entity = ModRegistry.ENTITIES.get(Animatronic.ENDO_01).create(level);
 		if (entity == null) return;
@@ -675,12 +675,10 @@ public final class NightManager {
 			}
 		}
 
-		if (entities.get(Animatronic.ENDO_01) == null) {
-			endoRollTicks++;
-			if (endoRollTicks >= 10 * 20) {
-				endoRollTicks = 0;
-				trySpawnEndo(data);
-			}
+		endoRollTicks++;
+		if (endoRollTicks >= 10 * 20) {
+			endoRollTicks = 0;
+			trySpawnEndo(data);
 		}
 		return tickEndo();
 	}
