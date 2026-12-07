@@ -112,6 +112,11 @@ public final class FnafCommands {
 			return 0;
 		}
 		FnafData data = FnafData.get(src.getServer());
+		BlockPos otherExit = left ? data.rightVentExit : data.leftVentExit;
+		if (pos.equals(otherExit)) {
+			src.sendFailure(Component.literal("Левый и правый выходы должны находиться в разных блоках."));
+			return 0;
+		}
 		if (left) data.leftVentExit = pos;
 		else data.rightVentExit = pos;
 		data.setDirty();
