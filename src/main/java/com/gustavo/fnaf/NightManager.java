@@ -315,12 +315,10 @@ public final class NightManager {
 
 	private static void sendVentMap() {
 		if (guard == null || !tabletOpen || level == null) return;
-		FnafData data = FnafData.get(level.getServer());
-		int configured = 0;
+		int configured = VentNetwork.ALL_CELLS_MASK;
 		int occupied = 0;
 		StringBuilder icons = new StringBuilder("---------------");
 		for (int cell = 0; cell < 15; cell++) {
-			if (data.ventPoints.containsKey(cell)) configured |= (1 << cell);
 			UUID occupant = SharedMechanics.getVentCellOccupant(cell);
 			if (occupant == null) continue;
 			occupied |= (1 << cell);
