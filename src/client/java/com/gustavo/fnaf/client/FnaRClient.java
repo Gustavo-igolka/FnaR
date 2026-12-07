@@ -56,7 +56,7 @@ public class FnaRClient implements ClientModInitializer {
 			ctx.client().execute(() -> {
 				if (guard) reserveTabletKeys();
 				else {
-					tabletOpen = false;
+					setTabletOpen(false);
 					tabletPage = 0;
 					restoreTabletKeys();
 					restorePlayerCamera();
@@ -64,8 +64,10 @@ public class FnaRClient implements ClientModInitializer {
 			});
 		});
 
-		ClientPlayNetworking.registerGlobalReceiver(MaskStatePayload.TYPE,
-				(payload, ctx) -> mask = payload.on());
+		ClientPlayNetworking.registerGlobalReceiver(MaskStatePayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
+			mask = payload.on();
+			if (mask && tabletOpen) setTabletOpen(false);
+		}));
 
 		ClientPlayNetworking.registerGlobalReceiver(VentMapPayload.TYPE, (payload, ctx) -> {
 			ventConfiguredMask = payload.configuredMask();
@@ -92,6 +94,15 @@ public class FnaRClient implements ClientModInitializer {
 		mc.options.keyInventory.setKey(InputConstants.UNKNOWN);
 		mc.options.keyDrop.setKey(InputConstants.UNKNOWN);
 		KeyMapping.resetMapping();
+	}
+
+	private static void setTabletOpen(boolean open) {
+		if (tabletOpen == open) return;
+		tabletOpen = open;
+		Minecraft mc = Minecraft.getInstance();
+		if (open) mc.mouseHandler.releaseMouse();
+		else if (mc.player != null && mc.screen == null) mc.mouseHandler.grabMouse();
+		wasMouseDown = false;
 	}
 
 	private static void restoreTabletKeys() {
@@ -149,7 +160,7 @@ public class FnaRClient implements ClientModInitializer {
 		for (int i = 0; i < KEYS.length; i++) {
 			boolean down = InputConstants.isKeyDown(window, KEYS[i]);
 			if (down && !wasDown[i]) {
-				ClientPlayNetworking.send(new ActionPayload(KEY_ACTIONS[i]));
+				if (!(i == 2 && tabletOpen)) ClientPlayNetworking.send(new ActionPayload(KEY_ACTIONS[i]));
 			}
 			wasDown[i] = down;
 		}
@@ -165,12 +176,15 @@ public class FnaRClient implements ClientModInitializer {
 			boolean down = InputConstants.isKeyDown(window, TABLET_KEYS[i]);
 			if (down && !wasTabletKeyDown[i]) {
 				if (i == 0) {
-					tabletOpen = !tabletOpen;
-					if (tabletOpen) tabletPage = 0;
+					if (tabletOpen || !mask) {
+						setTabletOpen(!tabletOpen);
+						if (tabletOpen) tabletPage = 0;
+						ClientPlayNetworking.send(new ActionPayload(TABLET_ACTIONS[i]));
+					}
 				} else if (tabletOpen) {
 					tabletPage = i == 1 ? 0 : 1;
+					ClientPlayNetworking.send(new ActionPayload(TABLET_ACTIONS[i]));
 				}
-				ClientPlayNetworking.send(new ActionPayload(TABLET_ACTIONS[i]));
 			}
 			wasTabletKeyDown[i] = down;
 		}
@@ -180,9 +194,9 @@ public class FnaRClient implements ClientModInitializer {
 	private static int getVentCellAtMouse(Minecraft mc) {
 		int w = mc.getWindow().getGuiScaledWidth();
 		int h = mc.getWindow().getGuiScaledHeight();
-		int panelW = Math.min(300, w - 24);
+		int panelW = Math.min(260, w - 24);
 		int panelH = Math.min(210, h - 24);
-		int x = (w - panelW) / 2;
+		int x = 12;
 		int y = (h - panelH) / 2;
 		int cell = Math.min(42, (panelW - 28) / 5);
 		int gap = 3;
@@ -206,15 +220,15 @@ public class FnaRClient implements ClientModInitializer {
 		if (!guard || !tabletOpen) return;
 		int w = gui.guiWidth();
 		int h = gui.guiHeight();
-		int panelW = Math.min(300, w - 24);
+		int panelW = Math.min(260, w - 24);
 		int panelH = Math.min(210, h - 24);
-		int x = (w - panelW) / 2;
+		int x = 12;
 		int y = (h - panelH) / 2;
 		gui.fill(x, y, x + panelW, y + panelH, 0xE6101820);
 		gui.fill(x, y, x + panelW, y + 2, 0xFF55B9D7);
 		gui.drawString(Minecraft.getInstance().font, "ПЛАНШЕТ", x + 10, y + 8, 0xFFFFFFFF, false);
 		gui.drawString(Minecraft.getInstance().font, "Q — вентиляция", x + 10, y + 23, tabletPage == 0 ? 0xFF55DDAA : 0xFFAAAAAA, false);
-		gui.drawString(Minecraft.getInstance().font, "E — камеры", x + 150, y + 23, tabletPage == 1 ? 0xFF55DDAA : 0xFFAAAAAA, false);
+		gui.drawString(Minecraft.getInstance().font, "E — камеры", x + 145, y + 23, tabletPage == 1 ? 0xFF55DDAA : 0xFFAAAAAA, false);
 		if (tabletPage == 0) {
 			int cell = Math.min(42, (panelW - 28) / 5);
 			int gap = 3;
