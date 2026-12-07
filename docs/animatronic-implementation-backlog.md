@@ -523,7 +523,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Virtual ventilation network and individual exit behavior
 
-- **Status:** Virtual 5×3 grid, fixed start at 1-3, two shortest-path routes, FIFO cell occupancy, and tablet display implemented; individual character behavior at the exits and in-game testing pending
+- **Status:** Virtual 5×3 grid, fixed start at 1-3, two shortest-path routes, FIFO cell occupancy, tablet display, and configurable physical exit spawn points implemented; individual character behavior at the exits and in-game testing pending
 - **Purpose:** A separate virtual movement route for animatronics whose individual mechanics use ventilation.
 - **Tablet interface:**
   - **S** opens/closes the tablet.
@@ -533,13 +533,13 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - **Network layout (coordinates are row-column, 1-based):**
   - The map is a grid of **5 columns × 3 rows** (15 cells total).
   - Every animatronic using this network starts at the single central top cell **1-3**.
-  - The two exit cells are **3-1** (bottom-left) and **3-5** (bottom-right).
+  - The two logical exit cells are **3-1** (bottom-left) and **3-5** (bottom-right). Each maps to a separately configured empty world block where the animatronic appears in the crawling (`SWIMMING`) pose.
   - The animatronic's own behavior chooses which exit it uses. The shared network only calculates the route and moves its logical cell reservation.
 - **Exit separation:**
   - Reaching 3-1 or 3-5 sets a ventilation-exit state; it does **not** set the ordinary office-arrival state.
   - Ventilation exits are not office doors. Door open/closed state and door-blocking mechanics do not control ventilation movement or its exits.
   - The shared network does not decide how the guard responds. The individual animatronic handles its own exit encounter and calls `leaveVentilation()` when its own behavior resolves the encounter.
-- **No physical ventilation construction:** The 15 cells have no world coordinates, blocks, or physical tunnel construction. No setup commands are required.
+- **No physical tunnel construction:** The 15 logical cells have no world coordinates or tunnel blocks. Only the two exit spawn positions are physical empty world blocks; configure them with `/fnaf vent left set` and `/fnaf vent right set` while standing in the intended air blocks. `/fnaf vent info` displays both positions; `/fnaf vent left clear` and `/fnaf vent right clear` remove them.
 - **No shutters:** The ventilation openings do not have closing shutters or doors.
 - **Ventilation tools:**
   - The ventilation audio lure is placed on one of the 15 grid cells by left-clicking that cell on the tablet's ventilation page.
@@ -550,7 +550,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - **Implementation notes:**
   - `VentNetwork` defines the 5×3 logical grid, fixed start cell 1-3, and exit cells 3-1 and 3-5. No ventilation cell is stored in `FnafData`.
   - `AnimatronicEntity.startVentRoute(leftExit)` starts an individual route from 1-3. The caller chooses the exit; the path advances only virtual cell reservations and never moves the Minecraft entity through world coordinates.
-  - `hasReachedVentExit()`, `getVentExitCell()`, `isAtLeftVentExit()`, and `isAtRightVentExit()` expose the reached exit to the individual animatronic mechanic.
+  - `hasReachedVentExit()`, `getVentExitCell()`, `isAtLeftVentExit()`, and `isAtRightVentExit()` expose the reached logical exit. `NightManager` moves the entity to the configured world block and `AnimatronicEntity.materializeAtVentExit()` makes it visible in the crawling pose. Individual behavior at that position remains unimplemented.
   - `isAtOffice()` remains reserved for the ordinary physical office route and returns false while the entity is in ventilation.
 
 ### Ventilation passage queue
