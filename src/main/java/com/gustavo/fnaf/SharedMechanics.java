@@ -25,8 +25,6 @@ public final class SharedMechanics {
 
 	private static final Map<DoorSide, UUID> doorBlockers = new EnumMap<>(DoorSide.class);
 	private static int guardProtectionTicks;
-	private static int activeVentLureCell = -1;
-	private static int activeVentLureTicks = 0;
 
 	static {
 		for (int i = 0; i < ventQueues.length; i++) ventQueues[i] = new ArrayDeque<>();
@@ -180,25 +178,35 @@ public final class SharedMechanics {
 		return guardProtectionTicks;
 	}
 
-	/** Активирует общую аудиоприманку в выбранной ячейке на заданное число тиков. */
-	public static boolean activateVentLure(int cell, int durationTicks) {
-		if (cell < 0 || cell >= ventOccupants.length || durationTicks <= 0) return false;
+	/**
+	 * Устанавливает единственную аудиоловушку вентиляции.
+	 * Новая установка заменяет предыдущую; ловушка сохраняется до новой установки
+	 * или завершения ночи.
+	 */
+	public static boolean placeVentLure(int cell) {
+		if (cell < 0 || cell >= ventOccupants.length) return false;
 		activeVentLureCell = cell;
-		activeVentLureTicks = durationTicks;
 		return true;
 	}
 
 	public static int getActiveVentLureCell() {
-		return activeVentLureTicks > 0 ? activeVentLureCell : -1;
+		return activeVentLureCell;
 	}
 
-	public static int getActiveVentLureTicks() {
-		return activeVentLureTicks;
+	/**
+	 * Возвращает силу воздействия звука для указанной клетки:
+	 * 2 — центральная клетка, 1 — одна из восьми соседних клеток, 0 — вне 3×3.
+	 */
+	public static int getVentLureStrength(int cell) {
+		if (activeVentLureCell < 0 || cell < 0 || cell >= ventOccupants.length) return 0;
+		int dx = Math.abs((activeVentLureCell % 5) - (cell % 5));
+		int dy = Math.abs((activeVentLureCell / 5) - (cell / 5));
+		if (dx > 1 || dy > 1) return 0;
+		return dx == 0 && dy == 0 ? 2 : 1;
 	}
 
 	public static void tick() {
 		if (guardProtectionTicks > 0) guardProtectionTicks--;
-		if (activeVentLureTicks > 0 && --activeVentLureTicks == 0) activeVentLureCell = -1;
 	}
 
 	/** Освобождает все общие резервации при завершении ночи. */
@@ -211,7 +219,6 @@ public final class SharedMechanics {
 		doorBlockers.clear();
 		guardProtectionTicks = 0;
 		activeVentLureCell = -1;
-		activeVentLureTicks = 0;
 	}
 
 	/** Удаляет все резервации конкретного аниматроника при его исчезновении. */
