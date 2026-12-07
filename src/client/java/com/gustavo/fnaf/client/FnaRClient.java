@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 
 public class FnaRClient implements ClientModInitializer {
@@ -39,6 +40,8 @@ public class FnaRClient implements ClientModInitializer {
 	private static int tabletPage = 0;
 	private static int ventConfiguredMask = 0;
 	private static int ventOccupiedMask = 0;
+	private static InputConstants.Key originalInventoryKey;
+	private static InputConstants.Key originalDropKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -46,10 +49,14 @@ public class FnaRClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(GuardStatePayload.TYPE, (payload, ctx) -> {
 			guard = payload.on();
-			if (!guard) ctx.client().execute(() -> {
-				tabletOpen = false;
-				tabletPage = 0;
-				restorePlayerCamera();
+			ctx.client().execute(() -> {
+				if (guard) reserveTabletKeys();
+				else {
+					tabletOpen = false;
+					tabletPage = 0;
+					restoreTabletKeys();
+					restorePlayerCamera();
+				}
 			});
 		});
 
@@ -69,6 +76,29 @@ public class FnaRClient implements ClientModInitializer {
 
 		HudRenderCallback.EVENT.register((gui, tickCounter) -> { renderMask(gui); renderTablet(gui); });
 		ClientTickEvents.END_CLIENT_TICK.register(FnaRClient::tick);
+	}
+
+	/** Q и E используются планшетом во время ночи, поэтому временно отключаем их vanilla-действия. */
+	private static void reserveTabletKeys() {
+		Minecraft mc = Minecraft.getInstance();
+		if (originalInventoryKey == null) originalInventoryKey = mc.options.keyInventory.getKey();
+		if (originalDropKey == null) originalDropKey = mc.options.keyDrop.getKey();
+		mc.options.keyInventory.setKey(InputConstants.UNKNOWN);
+		mc.options.keyDrop.setKey(InputConstants.UNKNOWN);
+		KeyMapping.resetMapping();
+	}
+
+	private static void restoreTabletKeys() {
+		Minecraft mc = Minecraft.getInstance();
+		if (originalInventoryKey != null) {
+			mc.options.keyInventory.setKey(originalInventoryKey);
+			originalInventoryKey = null;
+		}
+		if (originalDropKey != null) {
+			mc.options.keyDrop.setKey(originalDropKey);
+			originalDropKey = null;
+		}
+		KeyMapping.resetMapping();
 	}
 
 	/** Накладка маски: тёмные края и узкая смотровая щель по центру. */
