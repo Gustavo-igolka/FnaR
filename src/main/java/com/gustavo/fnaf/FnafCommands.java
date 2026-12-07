@@ -36,6 +36,16 @@ public final class FnafCommands {
 						.then(Commands.literal("add").executes(c -> addCamera(c.getSource())))
 						.then(Commands.literal("clear").executes(c -> clearCameras(c.getSource())))
 						.then(Commands.literal("list").executes(c -> listCameras(c.getSource()))))
+				.then(Commands.literal("vent")
+						.then(Commands.literal("set")
+								.then(Commands.argument("column", IntegerArgumentType.integer(1, 5))
+										.then(Commands.argument("row", IntegerArgumentType.integer(1, 3))
+											.executes(ctx -> setVentCell(ctx, IntegerArgumentType.getInteger(ctx, "column"), IntegerArgumentType.getInteger(ctx, "row"))))))
+						.then(Commands.literal("clear")
+								.then(Commands.argument("column", IntegerArgumentType.integer(1, 5))
+										.then(Commands.argument("row", IntegerArgumentType.integer(1, 3))
+											.executes(ctx -> clearVentCell(ctx, IntegerArgumentType.getInteger(ctx, "column"), IntegerArgumentType.getInteger(ctx, "row"))))))
+						.then(Commands.literal("list").executes(ctx -> listVentCells(ctx.getSource()))))
 				.then(Commands.literal("window")
 						.then(Commands.literal("set").executes(c -> setWindow(c.getSource())))
 						.then(Commands.literal("clear").executes(c -> clearWindow(c.getSource())))
@@ -62,6 +72,47 @@ public final class FnafCommands {
 								.executes(c -> clear(c, 1))
 								.then(Commands.argument("route", IntegerArgumentType.integer(1, 9))
 										.executes(c -> clear(c, IntegerArgumentType.getInteger(c, "route")))))));
+	}
+
+	private static int setVentCell(CommandContext<CommandSourceStack> ctx, int column, int row) throws CommandSyntaxException {
+		ServerPlayer player = ctx.getSource().getPlayerOrException();
+		int cell = (row - 1) * 5 + (column - 1);
+		FnafData data = FnafData.get(ctx.getSource().getServer());
+		BlockPos point = player.blockPosition().immutable();
+		data.ventPoints.put(cell, point);
+		data.setDirty();
+		ctx.getSource().sendSuccess(() -> Component.literal("Ячейка вентиляции " + column + ":" + row
+				+ " привязана к координатам " + point.getX() + " " + point.getY() + " " + point.getZ()), true);
+		return 1;
+	}
+
+	private static int clearVentCell(CommandContext<CommandSourceStack> ctx, int column, int row) {
+		int cell = (row - 1) * 5 + (column - 1);
+		FnafData data = FnafData.get(ctx.getSource().getServer());
+		boolean removed = data.ventPoints.remove(cell) != null;
+		data.setDirty();
+		ctx.getSource().sendSuccess(() -> Component.literal(removed
+				? "Привязка ячейки вентиляции " + column + ":" + row + " удалена."
+				: "Ячейка вентиляции " + column + ":" + row + " не была настроена."), true);
+		return removed ? 1 : 0;
+	}
+
+	private static int listVentCells(CommandSourceStack src) {
+		FnafData data = FnafData.get(src.getServer());
+		if (data.ventPoints.isEmpty()) {
+			src.sendFailure(Component.literal("Ячейки вентиляции не настроены. Встань в центр ячейки и используй /fnaf vent set <column> <row>."));
+			return 0;
+		}
+		for (int cell = 0; cell < 15; cell++) {
+			BlockPos point = data.ventPoints.get(cell);
+			if (point == null) continue;
+			int column = cell % 5 + 1;
+			int row = cell / 5 + 1;
+			String line = "Вентиляция " + column + ":" + row + " — "
+					+ point.getX() + " " + point.getY() + " " + point.getZ();
+			src.sendSuccess(() -> Component.literal(line), false);
+		}
+		return data.ventPoints.size();
 	}
 
 	private static int setWindow(CommandSourceStack src) throws CommandSyntaxException {
