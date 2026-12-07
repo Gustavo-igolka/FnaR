@@ -87,6 +87,7 @@ public class AnimatronicEntity extends PathfinderMob {
 		ventPath = List.of();
 		ventPathIndex = 0;
 		ventMoveCooldown = 0;
+		setInvisible(false);
 		this.route = List.copyOf(newRoute);
 		this.index = 0;
 		this.foxyPhase = 0;
@@ -106,6 +107,7 @@ public class AnimatronicEntity extends PathfinderMob {
 		ventMode = true;
 		ventAtExit = false;
 		ventMoveCooldown = 0;
+		setInvisible(true);
 		boolean entered = SharedMechanics.requestVentCell(getUUID(), path.get(0));
 		return entered || SharedMechanics.isWaitingForVentCell(getUUID(), path.get(0));
 	}
