@@ -25,6 +25,8 @@ public final class SharedMechanics {
 
 	private static final Map<DoorSide, UUID> doorBlockers = new EnumMap<>(DoorSide.class);
 	private static int guardProtectionTicks;
+	private static int activeVentLureCell = -1;
+	private static int activeVentLureTicks = 0;
 
 	static {
 		for (int i = 0; i < ventQueues.length; i++) ventQueues[i] = new ArrayDeque<>();
@@ -178,8 +180,25 @@ public final class SharedMechanics {
 		return guardProtectionTicks;
 	}
 
+	/** Активирует общую аудиоприманку в выбранной ячейке на заданное число тиков. */
+	public static boolean activateVentLure(int cell, int durationTicks) {
+		if (cell < 0 || cell >= ventOccupants.length || durationTicks <= 0) return false;
+		activeVentLureCell = cell;
+		activeVentLureTicks = durationTicks;
+		return true;
+	}
+
+	public static int getActiveVentLureCell() {
+		return activeVentLureTicks > 0 ? activeVentLureCell : -1;
+	}
+
+	public static int getActiveVentLureTicks() {
+		return activeVentLureTicks;
+	}
+
 	public static void tick() {
 		if (guardProtectionTicks > 0) guardProtectionTicks--;
+		if (activeVentLureTicks > 0 && --activeVentLureTicks == 0) activeVentLureCell = -1;
 	}
 
 	/** Освобождает все общие резервации при завершении ночи. */
@@ -191,6 +210,8 @@ public final class SharedMechanics {
 		for (Queue<UUID> queue : ventQueues) queue.clear();
 		doorBlockers.clear();
 		guardProtectionTicks = 0;
+		activeVentLureCell = -1;
+		activeVentLureTicks = 0;
 	}
 
 	/** Удаляет все резервации конкретного аниматроника при его исчезновении. */
