@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -36,6 +37,8 @@ public class AnimatronicEntity extends PathfinderMob {
 	private int stuck = 0;
 	private boolean ventMode = false;
 	private boolean ventAtExit = false;
+	private boolean atVentExitWorld = false;
+	private boolean leftVentExitWorld = false;
 	private List<Integer> ventPath = List.of();
 	private int ventPathIndex = 0;
 
@@ -66,7 +69,7 @@ public class AnimatronicEntity extends PathfinderMob {
 	}
 
 	public boolean isAtOffice() {
-		if (ventMode) return false;
+		if (ventMode || atVentExitWorld) return false;
 		if (route.isEmpty() || index < route.size() - 1 || target == null) return false;
 		if (officeTarget == null) {
 			return distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
@@ -84,6 +87,9 @@ public class AnimatronicEntity extends PathfinderMob {
 		SharedMechanics.releaseAll(getUUID());
 		ventMode = false;
 		ventAtExit = false;
+		atVentExitWorld = false;
+		leftVentExitWorld = false;
+		setPose(Pose.STANDING);
 		ventPath = List.of();
 		ventPathIndex = 0;
 		ventMoveCooldown = 0;
@@ -109,6 +115,8 @@ public class AnimatronicEntity extends PathfinderMob {
 		ventPathIndex = 0;
 		ventMode = true;
 		ventAtExit = false;
+		atVentExitWorld = false;
+		leftVentExitWorld = false;
 		ventMoveCooldown = 0;
 		setInvisible(true);
 		boolean entered = SharedMechanics.requestVentCell(getUUID(), path.get(0));
@@ -167,11 +175,51 @@ public class AnimatronicEntity extends PathfinderMob {
 		return getVentExitCell() == VentNetwork.RIGHT_EXIT;
 	}
 
+	/**
+	 * Переносит аниматроника из виртуального выхода в заданный пустой блок мира.
+	 * SWIMMING используется как ванильная низкая поза ползания.
+	 */
+	public void materializeAtVentExit(BlockPos spawn, boolean leftExit) {
+		SharedMechanics.releaseAll(getUUID());
+		getNavigation().stop();
+		ventMode = false;
+		ventAtExit = false;
+		ventPath = List.of();
+		ventPathIndex = 0;
+		ventMoveCooldown = 0;
+		route = List.of();
+		index = 0;
+		target = null;
+		officeTarget = null;
+		running = false;
+		announcedOffice = false;
+		atVentExitWorld = true;
+		leftVentExitWorld = leftExit;
+		setInvisible(false);
+		setPose(Pose.SWIMMING);
+		moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, getYRot(), 0.0F);
+	}
+
+	public boolean isAtVentExitWorld() {
+		return atVentExitWorld;
+	}
+
+	public boolean isAtLeftVentExitWorld() {
+		return atVentExitWorld && leftVentExitWorld;
+	}
+
+	public boolean isAtRightVentExitWorld() {
+		return atVentExitWorld && !leftVentExitWorld;
+	}
+
 	/** Индивидуальная механика аниматроника вызывает это после обработки своего выхода. */
 	public void leaveVentilation() {
 		SharedMechanics.releaseAll(getUUID());
 		ventMode = false;
 		ventAtExit = false;
+		atVentExitWorld = false;
+		leftVentExitWorld = false;
+		setPose(Pose.STANDING);
 		ventPath = List.of();
 		ventPathIndex = 0;
 		ventMoveCooldown = 0;
