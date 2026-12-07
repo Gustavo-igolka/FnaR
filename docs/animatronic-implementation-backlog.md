@@ -541,9 +541,11 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - **No shutters:** The ventilation openings do not have closing shutters or doors.
 - **Ventilation tools:**
   - The player can select a cell or area on the map and use tools there.
-  - One planned tool is an **audio lure**. It affects animatronics within its radius and can attract or repel them.
-  - The response to the audio lure is animatronic-specific: an animatronic may approach the sound, move away from it, or ignore it.
-  - The audio lure changes an animatronic's movement target/behavior; it does not teleport the animatronic.
+  - The ventilation audio lure is placed on one of the 15 grid cells by left-clicking that cell on the tablet's ventilation page.
+  - Exactly one lure may exist at a time; placing another immediately replaces the previous lure.
+  - The lure affects a square 3×3 area centered on its selected cell. The center cell has strong sound; the eight surrounding cells have weaker sound; all other cells are unaffected.
+  - The lure does not expire or disappear on a timer. It remains until replaced by another lure or the night ends.
+  - The response is animatronic-specific: an animatronic may approach the sound, move away from it, or ignore it. The lure changes movement behavior/target; it does not teleport an animatronic.
 - **Implementation notes:**
   - The 15 world-space cell centers are stored in `FnafData` and persist between sessions.
   - Configure a cell by standing at its center and using `/fnaf vent set <column 1-5> <row 1-3>`. Use `/fnaf vent list` to inspect configured points and `/fnaf vent clear <column> <row>` to remove one.
@@ -551,7 +553,11 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - `AnimatronicEntity.startVentRoute(entryColumn, leftExit)` follows configured cell centers automatically. It waits in FIFO order when a cell is occupied and atomically transfers its reservation when advancing.
   - The left and right bottom corner cells represent the two physical office openings; their configured world positions must be placed at those openings.
   - The current roster has not yet been assigned ventilation behavior, so the movement API is ready for character integration but no existing animatronic enters it yet.
-  - The shared timed audio-lure state is implemented as an API (`SharedMechanics.activateVentLure`); vent-based entities can query their grid distance to it. Player-side selection/activation and character-specific attraction/repulsion behavior remain pending; duration and radius are not hardcoded.
+  - The single persistent audio-lure position is stored in `SharedMechanics`; placing a new lure replaces the old one. The tablet sends a placement request when the player left-clicks a grid cell on the ventilation page.
+  - The server validates that the requesting player is the active guard and that the tablet is open on the ventilation page.
+  - The 3×3 area uses Chebyshev adjacency: the selected center cell returns strength 2, the eight surrounding cells return strength 1, and all other cells return 0.
+  - The active lure cell is synchronized to the tablet and the affected 3×3 area is highlighted. The lure is cleared only when the night resets/stops.
+  - `AnimatronicEntity.getVentAudioLureStrength()` exposes the strength at the entity's current ventilation cell. Individual attraction/repulsion/ignore behavior remains pending until each ventilation animatronic is implemented.
 
 
 ### Ventilation passage queue
@@ -644,7 +650,6 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - Front-window queue ordering and whether any animatronic can have priority.
 - Whether window requests should expire or be cancelled when their requesting animatronic is no longer eligible to appear.
 - Ventilation movement speed and route-selection/pathfinding rules.
-- Audio lure radius, duration, cooldown, and any resource cost.
 - Which animatronics are attracted to, repelled by, or unaffected by the audio lure.
 - Withered Chica's exact audio-lure response and office mask-response timer.
 - Toy Bonnie's exact audio-lure effectiveness, office mask-response timer, voice lines, and subtitle presentation.
