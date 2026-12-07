@@ -8,6 +8,7 @@ import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
+import com.gustavo.fnaf.net.VentLurePlacePayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -41,6 +42,8 @@ public class FnaRClient implements ClientModInitializer {
 	private static int ventConfiguredMask = 0;
 	private static int ventOccupiedMask = 0;
 	private static String ventOccupantIcons = "---------------";
+	private static int ventLureCell = -1;
+	private static boolean wasMouseDown = false;
 	private static InputConstants.Key originalInventoryKey;
 	private static InputConstants.Key originalDropKey;
 
@@ -68,6 +71,7 @@ public class FnaRClient implements ClientModInitializer {
 			ventConfiguredMask = payload.configuredMask();
 			ventOccupiedMask = payload.occupiedMask();
 			ventOccupantIcons = payload.occupantIcons();
+			ventLureCell = payload.lureCell();
 		});
 
 		ClientPlayNetworking.registerGlobalReceiver(CameraViewPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
@@ -125,6 +129,7 @@ public class FnaRClient implements ClientModInitializer {
 			java.util.Arrays.fill(wasDown, false);
 			java.util.Arrays.fill(wasCameraKeyDown, false);
 			java.util.Arrays.fill(wasTabletKeyDown, false);
+			wasMouseDown = false;
 			return;
 		}
 		if (cameraView && mc.level != null && cameraEntityId >= 0) {
