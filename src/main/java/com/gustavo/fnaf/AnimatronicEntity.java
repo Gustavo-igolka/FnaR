@@ -66,7 +66,7 @@ public class AnimatronicEntity extends PathfinderMob {
 	}
 
 	public boolean isAtOffice() {
-		if (ventAtExit) return true;
+		if (ventMode) return false;
 		if (route.isEmpty() || index < route.size() - 1 || target == null) return false;
 		if (officeTarget == null) {
 			return distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
@@ -96,9 +96,12 @@ public class AnimatronicEntity extends PathfinderMob {
 		this.target = route.isEmpty() ? null : route.get(0);
 	}
 
-	/** Запускает движение по виртуальной вентиляционной сетке без перемещения сущности в мире. */
-	public boolean startVentRoute(int entryColumn, boolean leftExit) {
-		List<Integer> path = VentNetwork.findPathFromTop(entryColumn, leftExit);
+	/**
+	 * Запускает индивидуальный для аниматроника маршрут из центральной верхней клетки 1-3.
+	 * Выбор левого или правого выхода делает вызывающая механика самого аниматроника.
+	 */
+	public boolean startVentRoute(boolean leftExit) {
+		List<Integer> path = VentNetwork.findPathToExit(leftExit);
 		if (path.isEmpty()) return false;
 		SharedMechanics.releaseAll(getUUID());
 		getNavigation().stop();
@@ -146,6 +149,25 @@ public class AnimatronicEntity extends PathfinderMob {
 		return ventMode;
 	}
 
+	/** Аниматроник достиг одной из двух вентиляционных точек выхода. */
+	public boolean hasReachedVentExit() {
+		return ventMode && ventAtExit;
+	}
+
+	/** Клетка выхода: 3-1 или 3-5; -1, если выход ещё не достигнут. */
+	public int getVentExitCell() {
+		return hasReachedVentExit() ? SharedMechanics.getVentCell(getUUID()) : -1;
+	}
+
+	public boolean isAtLeftVentExit() {
+		return getVentExitCell() == VentNetwork.LEFT_EXIT;
+	}
+
+	public boolean isAtRightVentExit() {
+		return getVentExitCell() == VentNetwork.RIGHT_EXIT;
+	}
+
+	/** Индивидуальная механика аниматроника вызывает это после обработки своего выхода. */
 	public void leaveVentilation() {
 		SharedMechanics.releaseAll(getUUID());
 		ventMode = false;
