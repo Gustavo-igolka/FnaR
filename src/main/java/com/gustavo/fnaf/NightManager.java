@@ -62,6 +62,9 @@ public final class NightManager {
 	private static boolean rightOpen = true;
 	private static boolean mask = false;
 	private static boolean cameras = false;
+	private static boolean tabletOpen = false;
+	/** 0 — вентиляция, 1 — камеры. */
+	private static int tabletPage = 0;
 	private static boolean flashlight = false;
 	private static double power = 100.0;
 	private static int nightTicks = 0;
@@ -128,6 +131,8 @@ public final class NightManager {
 		rightOpen = true;
 		mask = false;
 		cameras = false;
+		tabletOpen = false;
+		tabletPage = 0;
 		flashlight = false;
 		power = 100.0;
 		cameraIndex = 0;
@@ -186,6 +191,8 @@ public final class NightManager {
 		PlayerActionTracker.setFlashlightTarget(guard == null ? null : guard.getUUID(), PlayerActionTracker.Target.none());
 		mask = false;
 		cameras = false;
+		tabletOpen = false;
+		tabletPage = 0;
 		flashlight = false;
 		guard = null;
 		running = false;
@@ -223,7 +230,7 @@ public final class NightManager {
 		}
 	}
 
-	/** Действие с клавиши: 0 левая дверь, 1 правая дверь, 2 маска, 3 камеры, 4 фонарик. */
+	/** Действие: 0 A-дверь, 1 D-дверь, 2 W-маска, 3 E-камера, 4 Z-фонарик, 7 S-планшет, 8 Q-вентиляция. */
 	public static void handleAction(ServerPlayer p, int action) {
 		if (!running || guard == null || !guard.getUUID().equals(p.getUUID())) return;
 		switch (action) {
@@ -234,7 +241,7 @@ public final class NightManager {
 				if (mask) disableCameras();
 				PlayerActionTracker.setMask(p.getUUID(), mask);
 			}
-			case 3 -> toggleCameras();
+			case 3 -> showCamerasPage();
 			case 4 -> {
 				if (power > 0.0) {
 					flashlight = !flashlight;
@@ -244,6 +251,9 @@ public final class NightManager {
 			}
 			case 5 -> cycleCamera(-1);
 			case 6 -> cycleCamera(1);
+			case 7 -> toggleTablet();
+			case 8 -> showVentilationPage();
+			case 9 -> showCamerasPage();
 			default -> { }
 		}
 		ServerPlayNetworking.send(p, new MaskStatePayload(mask));
@@ -277,11 +287,28 @@ public final class NightManager {
 		}
 	}
 
-	private static void toggleCameras() {
-		if (cameras) {
+	private static void toggleTablet() {
+		if (tabletOpen) {
+			tabletOpen = false;
 			disableCameras();
-			return;
+			PlayerActionTracker.setTabletOpen(guard.getUUID(), false);
+		} else {
+			tabletOpen = true;
+			tabletPage = 0;
+			PlayerActionTracker.setTabletOpen(guard.getUUID(), true);
 		}
+	}
+
+	private static void showVentilationPage() {
+		if (!tabletOpen) return;
+		tabletPage = 0;
+		disableCameras();
+	}
+
+	private static void showCamerasPage() {
+		if (!tabletOpen) return;
+		tabletPage = 1;
+		if (cameras) return;
 		if (power <= 0.0) {
 			if (guard != null) guard.displayClientMessage(Component.literal("§cНет энергии для камер."), true);
 			return;
@@ -294,16 +321,13 @@ public final class NightManager {
 		mask = false;
 		PlayerActionTracker.setMask(guard.getUUID(), false);
 		cameras = true;
-		PlayerActionTracker.setTabletOpen(guard.getUUID(), true);
 		cameraIndex = 0;
 		PlayerActionTracker.setCameraIndex(guard.getUUID(), cameraIndex);
 		showCamera();
 	}
 
 	private static void disableCameras() {
-		boolean wasOpen = cameras;
 		cameras = false;
-		if (wasOpen) PlayerActionTracker.setTabletOpen(guard == null ? null : guard.getUUID(), false);
 		if (cameraAnchor != null) {
 			cameraAnchor.discard();
 			cameraAnchor = null;
@@ -449,7 +473,7 @@ public final class NightManager {
 				+ "  §7[A] Лев: " + (leftOpen ? "§aоткр" : "§cзакр")
 				+ "  §7[D] Прав: " + (rightOpen ? "§aоткр" : "§cзакр")
 				+ "  §7[W] Маска: " + (mask ? "§aвкл" : "§8выкл")
-				+ "  §7[S] Кам: " + (cameras ? "§aвкл" : "§8выкл")
+				+ "  §7[S] Планшет: " + (tabletOpen ? "§aвкл" : "§8выкл")
 				+ "  §7[Z] Фонарь: " + (flashlight ? "§aвкл" : "§8выкл")
 				+ "  §7Энергия: " + String.format(java.util.Locale.ROOT, "%.1f%%", power);
 		guard.displayClientMessage(Component.literal(text), true);
