@@ -136,7 +136,9 @@ public class FnaRClient implements ClientModInitializer {
 	}
 
 	private static void tick(Minecraft mc) {
-		if (!guard || mc.player == null || mc.screen != null) {
+		// Планшетный Screen должен оставаться активным, но не блокировать игровые клавиши
+		// охранника и обновление точки обзора камеры.
+		if (!guard || mc.player == null || (mc.screen != null && !(mc.screen instanceof TabletScreen))) {
 			java.util.Arrays.fill(wasDown, false);
 			java.util.Arrays.fill(wasCameraKeyDown, false);
 			java.util.Arrays.fill(wasTabletKeyDown, false);
@@ -299,23 +301,13 @@ public class FnaRClient implements ClientModInitializer {
 
 		@Override
 		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-			if (keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_ESCAPE) {
-				ClientPlayNetworking.send(new ActionPayload(7));
-				setTabletOpen(false);
-				return true;
-			}
-			if (keyCode == GLFW.GLFW_KEY_Q) {
-				tabletPage = 0;
-				ClientPlayNetworking.send(new ActionPayload(8));
-				return true;
-			}
-			if (keyCode == GLFW.GLFW_KEY_E) {
-				tabletPage = 1;
-				ClientPlayNetworking.send(new ActionPayload(9));
-				return true;
-			}
-			if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
-				ClientPlayNetworking.send(new ActionPayload(keyCode == GLFW.GLFW_KEY_LEFT ? 5 : 6));
+			// Клавиши обрабатываются единым tick-обработчиком, чтобы не отправлять
+			// двойные действия и сохранить двери/фонарик при открытом планшете.
+			if (keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_ESCAPE
+					|| keyCode == GLFW.GLFW_KEY_Q || keyCode == GLFW.GLFW_KEY_E
+					|| keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT
+					|| keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_D
+					|| keyCode == GLFW.GLFW_KEY_Z || keyCode == GLFW.GLFW_KEY_W) {
 				return true;
 			}
 			return super.keyPressed(keyCode, scanCode, modifiers);
