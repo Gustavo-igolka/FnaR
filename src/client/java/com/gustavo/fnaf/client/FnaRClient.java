@@ -22,6 +22,7 @@ public class FnaRClient implements ClientModInitializer {
 	private static final int[] KEYS = {
 			GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_Z
 	};
+	private static final int[] KEY_ACTIONS = { 0, 1, 2, 4 };
 
 	private static boolean guard = false;
 	private static boolean mask = false;
@@ -42,7 +43,11 @@ public class FnaRClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(GuardStatePayload.TYPE, (payload, ctx) -> {
 			guard = payload.on();
-			if (!guard) ctx.client().execute(FnaRClient::restorePlayerCamera);
+			if (!guard) ctx.client().execute(() -> {
+				tabletOpen = false;
+				tabletPage = 0;
+				restorePlayerCamera();
+			});
 		});
 
 		ClientPlayNetworking.registerGlobalReceiver(MaskStatePayload.TYPE,
@@ -90,7 +95,7 @@ public class FnaRClient implements ClientModInitializer {
 		for (int i = 0; i < KEYS.length; i++) {
 			boolean down = InputConstants.isKeyDown(window, KEYS[i]);
 			if (down && !wasDown[i]) {
-				ClientPlayNetworking.send(new ActionPayload(i));
+				ClientPlayNetworking.send(new ActionPayload(KEY_ACTIONS[i]));
 			}
 			wasDown[i] = down;
 		}
@@ -157,8 +162,6 @@ public class FnaRClient implements ClientModInitializer {
 		Minecraft mc = Minecraft.getInstance();
 		cameraView = false;
 		cameraEntityId = -1;
-		tabletOpen = false;
-		tabletPage = 0;
 		if (mc.player != null) mc.setCameraEntity(mc.player);
 	}
 }
