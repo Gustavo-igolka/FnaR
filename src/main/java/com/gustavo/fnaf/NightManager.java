@@ -488,7 +488,48 @@ public final class NightManager {
 		return options.get(lvl.random.nextInt(options.size()));
 	}
 
+	/** Показывает отладочный маршрут только игроку, который держит жезл маршрутов. */
+	private static void tickRouteVisualization(MinecraftServer server) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (!player.getMainHandItem().is(ModRegistry.ROUTE_WAND)
+					&& !player.getOffhandItem().is(ModRegistry.ROUTE_WAND)) continue;
+
+			Selection selection = getSelection(player.getUUID());
+			if (selection == null || !(player.level() instanceof ServerLevel playerLevel)) continue;
+
+			FnafData data = FnafData.get(server);
+			List<BlockPos> route = data.route(selection.animatronic().routeKey(selection.route()));
+			if (route.isEmpty()) continue;
+
+			// Маркеры точек и короткие частицы между ними формируют видимую линию маршрута.
+			for (int i = 0; i < route.size(); i++) {
+				BlockPos point = route.get(i);
+				playerLevel.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true,
+						point.getX() + 0.5, point.getY() + 0.15, point.getZ() + 0.5,
+						2, 0.12, 0.08, 0.12, 0.0);
+
+				if (i == 0) continue;
+				BlockPos previous = route.get(i - 1);
+				double x1 = previous.getX() + 0.5;
+				double y1 = previous.getY() + 0.15;
+				double z1 = previous.getZ() + 0.5;
+				double dx = point.getX() - previous.getX();
+				double dy = point.getY() - previous.getY();
+				double dz = point.getZ() - previous.getZ();
+				double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+				int steps = Math.max(1, (int) Math.ceil(distance * 2.0));
+				for (int step = 1; step < steps; step++) {
+					double t = step / (double) steps;
+					playerLevel.sendParticles(player, ParticleTypes.END_ROD, true,
+							x1 + dx * t, y1 + dy * t, z1 + dz * t,
+							1, 0.0, 0.0, 0.0, 0.0);
+				}
+			}
+		}
+	}
+
 	public static void tick(MinecraftServer server) {
+		tickRouteVisualization(server);
 		if (!running || level == null) return;
 		FnafData data = FnafData.get(server);
 
