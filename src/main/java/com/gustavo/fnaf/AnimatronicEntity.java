@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.Mob;
@@ -33,6 +34,10 @@ public class AnimatronicEntity extends PathfinderMob {
 	/** Конечная точка офиса (позиция охранника), после последней точки маршрута. */
 	private BlockPos officeTarget = null;
 	private int stuck = 0;
+	private boolean ventMode = false;
+	private boolean ventAtExit = false;
+	private List<Integer> ventPath = List.of();
+	private int ventPathIndex = 0;
 
 	public AnimatronicEntity(EntityType<? extends PathfinderMob> type, Level level, Animatronic kind) {
 		super(type, level);
@@ -61,6 +66,7 @@ public class AnimatronicEntity extends PathfinderMob {
 	}
 
 	public boolean isAtOffice() {
+		if (ventAtExit) return true;
 		if (route.isEmpty() || index < route.size() - 1 || target == null) return false;
 		if (officeTarget == null) {
 			return distanceToSqr(target.getX() + 0.5, target.getY(), target.getZ() + 0.5) < 2.25;
@@ -75,12 +81,90 @@ public class AnimatronicEntity extends PathfinderMob {
 	}
 
 	public void setRoute(List<BlockPos> newRoute) {
+		SharedMechanics.releaseAll(getUUID());
+		ventMode = false;
+		ventAtExit = false;
+		ventPath = List.of();
+		ventPathIndex = 0;
 		this.route = List.copyOf(newRoute);
 		this.index = 0;
 		this.foxyPhase = 0;
 		this.running = false;
 		this.announcedOffice = false;
 		this.target = route.isEmpty() ? null : route.get(0);
+	}
+
+	/** Запускает автоматическое движение по вентиляционной сетке от верхнего входа к выбранному выходу. */
+	public boolean startVentRoute(int entryColumn, boolean leftExit) {
+		if (!(level() instanceof ServerLevel serverLevel)) return false;
+		FnafData data = FnafData.get(serverLevel.getServer());
+		List<Integer> path = VentNetwork.findPathFromTop(entryColumn, leftExit);
+		if (path.isEmpty()) return false;
+		for (int cell : path) if (!data.ventPoints.containsKey(cell)) return false;
+
+		SharedMechanics.releaseAll(getUUID());
+		ventPath = path;
+		ventPathIndex = 0;
+		ventMode = true;
+		ventAtExit = false;
+		target = data.ventPoints.get(path.get(0));
+		boolean entered = SharedMechanics.requestVentCell(getUUID(), path.get(0));
+		if (entered) navigateVent();
+		else getNavigation().stop();
+		return true;
+	}
+
+	private void navigateVent() {
+		if (target == null) return;
+		getNavigation().moveTo(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5, 1.0);
+	}
+
+	private void tickVentMovement() {
+		if (!(level() instanceof ServerLevel serverLevel) || ventPath.isEmpty()) return;
+		int currentCell = ventPath.get(ventPathIndex);
+		if (SharedMechanics.getVentCell(getUUID()) != currentCell) {
+			// Входная ячейка занята: ждём, пока очередь передаст нам резервацию.
+			return;
+		}
+		if (target == null) return;
+		double distance = distanceToSqr(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5);
+		if (distance <= 0.8) {
+			if (ventPathIndex >= ventPath.size() - 1) {
+				ventAtExit = true;
+				getNavigation().stop();
+				return;
+			}
+			int nextCell = ventPath.get(ventPathIndex + 1);
+			if (SharedMechanics.tryAdvanceVentCell(getUUID(), currentCell, nextCell)) {
+				ventPathIndex++;
+				target = FnafData.get(serverLevel.getServer()).ventPoints.get(nextCell);
+				navigateVent();
+			} else {
+				getNavigation().stop();
+			}
+			return;
+		}
+		if (tickCount % 10 == 0 && getNavigation().isDone()) navigateVent();
+	}
+
+	/** Запрос на общее переднее окно. Пока слот занят, аниматроник остаётся в очереди. */
+	public boolean requestFrontWindow() {
+		return SharedMechanics.requestWindow(getUUID());
+	}
+
+	public void releaseFrontWindow() {
+		SharedMechanics.releaseWindow(getUUID());
+	}
+
+	/** Доступно только персонажам, которым явно разрешена блокировка дверного проёма. */
+	public boolean tryOccupyDoor(boolean left) {
+		return SharedMechanics.tryBlockDoor(getUUID(),
+				left ? SharedMechanics.DoorSide.LEFT : SharedMechanics.DoorSide.RIGHT,
+				getKind().canBlockDoor);
+	}
+
+	public void releaseDoorOpening() {
+		SharedMechanics.releaseDoor(getUUID());
 	}
 
 	/** Можно ли сейчас дойти до точки (закрытая дверь на пути = нельзя). */
@@ -179,7 +263,12 @@ public class AnimatronicEntity extends PathfinderMob {
 	@Override
 	public void tick() {
 		super.tick();
-		if (level().isClientSide || target == null) return;
+		if (level().isClientSide) return;
+		if (ventMode) {
+			tickVentMovement();
+			return;
+		}
+		if (target == null) return;
 
 		// Если дверь закрыли уже во время движения, не оставляем аниматроника у неё.
 		// Проверяем именно последний отрезок: от последней точки маршрута до охранника.
