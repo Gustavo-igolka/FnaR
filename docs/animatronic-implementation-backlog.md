@@ -507,26 +507,27 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Point-and-click threats
 
-- **Status:** Planned
-- **Purpose:** A threat type in which the player must find and click a specific appearing object before a timer expires.
+- **Status:** Deferred to Toy Chica's individual implementation (not a shared mechanic)
+- **Purpose:** Toy Chica-specific cupcake interaction; this is not a general-purpose shared threat system.
 - **Expected behavior:**
   1. A threat event can spawn an interactable object at one of the configured points.
   2. The object can use an audio cue to alert the player to its presence.
   3. The player must click the correct object to resolve the event.
   4. If the timer expires before the object is clicked, the responsible animatronic applies its failure consequence, such as killing the player.
-- **Initial use:** Toy Chica's cupcake encounter.
+- **Initial and only use:** Toy Chica's cupcake encounter.
 - **Implementation notes:**
-  - Keep the interaction point and the clickable target identifiable by the game logic.
-  - The point-and-click system should be reusable by other animatronics without forcing them to share Toy Chica's timing or consequences.
-  - Exact input handling, spawn-point selection, audio behavior, and timer rules are not yet specified.
+  - Implement directly as part of Toy Chica; do not build a reusable threat framework.
+  - The cupcake is interacted with directly in the world using the normal interact action.
+  - Spawn points, audio behavior, and timer values will be finalized with Toy Chica's implementation.
 
 ### Ventilation network and office entrances
 
 - **Status:** Planned
 - **Purpose:** A separate movement route and tactical system for animatronics that use the ventilation.
 - **Tablet interface:**
-  - While the tablet is open, pressing **Q** switches to the ventilation panel.
-  - The panel displays a top-down map of the ventilation network.
+  - **S** opens/closes the tablet.
+  - While it is open, **Q** selects ventilation and **E** selects cameras.
+  - The ventilation page displays a top-down map of the network.
   - Animatronics are represented by icons showing their current grid cells.
 - **Network layout:**
   - The map is a grid of **5 columns × 3 rows** (15 cells total).
@@ -563,7 +564,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The system must prevent overlapping occupancy and handle an animatronic being disabled, removed, or rerouted while waiting.
   - Exact queue ordering, passage reservation boundaries, and cancellation rules are not yet specified.
 
-### Door occupancy and blocking
+### Selective door-opening obstruction
 
 - **Status:** Planned
 - **Purpose:** Allow selected animatronics to occupy or block a doorway, preventing other animatronics from using that door while it is blocked.
@@ -571,7 +572,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   1. An animatronic with a door-blocking behavior occupies or blocks a designated door.
   2. Other animatronics that need to pass through that door cannot pass while it is blocked.
   3. They wait until the door becomes available, or follow their own specified alternative behavior.
-- **Scope:** Only animatronics explicitly assigned this behavior will block doors; this is a lightweight occupancy/blocking rule, not a full door queue equivalent to the front-window or ventilation queues.
+- **Scope:** Only animatronics explicitly assigned this behavior can block door openings. It is not a default property of every animatronic. This is a lightweight occupancy/blocking rule, not a full door queue equivalent to the front-window or ventilation queues.
 - **Implementation notes:**
   - Door blocking must be shared state so all relevant animatronics recognize the same obstruction.
   - Which animatronics can block doors, how they release a door, and what waiting animatronics do if another route is available remain to be specified.
