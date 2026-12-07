@@ -315,11 +315,25 @@ public final class NightManager {
 		FnafData data = FnafData.get(level.getServer());
 		int configured = 0;
 		int occupied = 0;
+		StringBuilder icons = new StringBuilder("---------------");
 		for (int cell = 0; cell < 15; cell++) {
 			if (data.ventPoints.containsKey(cell)) configured |= (1 << cell);
-			if (SharedMechanics.getVentCellOccupant(cell) != null) occupied |= (1 << cell);
+			UUID occupant = SharedMechanics.getVentCellOccupant(cell);
+			if (occupant == null) continue;
+			occupied |= (1 << cell);
+			for (AnimatronicEntity entity : entities.values()) {
+				if (!entity.getUUID().equals(occupant)) continue;
+				char icon = switch (entity.getKind()) {
+					case BONNIE -> 'B';
+					case CHICA -> 'C';
+					case FREDDY -> 'F';
+					case FOXY -> 'X';
+				};
+				icons.setCharAt(cell, icon);
+				break;
+			}
 		}
-		ServerPlayNetworking.send(guard, new VentMapPayload(configured, occupied));
+		ServerPlayNetworking.send(guard, new VentMapPayload(configured, occupied, icons.toString()));
 	}
 
 	private static void showCamerasPage() {
