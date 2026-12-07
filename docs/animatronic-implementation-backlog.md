@@ -523,21 +523,21 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Ventilation network and office entrances
 
-- **Status:** 5×3 grid, persistent cell setup, shortest-path routing, queued cell movement, and tablet display implemented; individual animatronic hookup and in-game testing pending
+- **Status:** Virtual 5×3 grid, logical shortest-path routing, queued cell occupancy, and tablet display implemented; individual animatronic hookup and in-game testing pending
 - **Purpose:** A separate movement route and tactical system for animatronics that use the ventilation.
 - **Tablet interface:**
   - **S** opens/closes the tablet.
   - While it is open, **Q** selects ventilation and **E** selects cameras.
-  - The ventilation page displays the 5×3 top-down map. Configured cells are highlighted; occupied cells display the occupying animatronic's initial.
+  - The ventilation page displays the complete virtual 5×3 top-down map; occupied cells display the occupying animatronic's initial.
   - Animatronics are represented by icons showing their current grid cells.
 - **Network layout:**
   - The map is a grid of **5 columns × 3 rows** (15 cells total).
   - Animatronics enter the network from the **top edge** of the map.
   - Two office exits are on the **bottom edge**, one at the left side and one at the right side.
   - Animatronics move through the grid cells toward the office exits.
-- **Physical office connection:**
-  - The office has two visible ventilation openings, corresponding to the left and right exits on the map.
-  - When an animatronic reaches an exit, it can appear in the corresponding physical office ventilation opening; its map position and office presence must remain synchronized.
+- **Office connection:**
+  - The virtual network has two logical exit cells: bottom-left and bottom-right.
+  - Only the two final office passages connect the virtual network to the office. The 15 grid cells themselves have no world coordinates, blocks, or physical tunnel construction.
 - **No shutters:** The ventilation openings do not have closing shutters or doors.
 - **Ventilation tools:**
   - The player can select a cell or area on the map and use tools there.
@@ -547,11 +547,10 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The lure does not expire or disappear on a timer. It remains until replaced by another lure or the night ends.
   - The response is animatronic-specific: an animatronic may approach the sound, move away from it, or ignore it. The lure changes movement behavior/target; it does not teleport an animatronic.
 - **Implementation notes:**
-  - The 15 world-space cell centers are stored in `FnafData` and persist between sessions.
-  - Configure a cell by standing at its center and using `/fnaf vent set <column 1-5> <row 1-3>`. Use `/fnaf vent list` to inspect configured points and `/fnaf vent clear <column> <row>` to remove one.
-  - `VentNetwork` calculates a shortest four-directional grid path from a selected top-edge entry column to either bottom corner exit.
-  - `AnimatronicEntity.startVentRoute(entryColumn, leftExit)` follows configured cell centers automatically. It waits in FIFO order when a cell is occupied and atomically transfers its reservation when advancing.
-  - The left and right bottom corner cells represent the two physical office openings; their configured world positions must be placed at those openings.
+  - `VentNetwork` defines the complete 5×3 logical grid, five top-edge entry cells, and two bottom-corner exit cells. No ventilation cell is stored in `FnafData`.
+  - `/fnaf vent set`, `/fnaf vent list`, and `/fnaf vent clear` are not part of this system; no setup commands or world-space cell placement are required.
+  - `AnimatronicEntity.startVentRoute(entryColumn, leftExit)` creates a logical route. Progress is tick-based and changes only the entity's virtual cell reservation; it does not navigate or teleport the Minecraft entity through world coordinates.
+  - The two bottom-corner exit cells are the only connection points to the office. The rest of the ventilation network exists only in code and on the tablet.
   - The current roster has not yet been assigned ventilation behavior, so the movement API is ready for character integration but no existing animatronic enters it yet.
   - The single persistent audio-lure position is stored in `SharedMechanics`; placing a new lure replaces the old one. The tablet sends a placement request when the player left-clicks a grid cell on the ventilation page.
   - The server validates that the requesting player is the active guard and that the tablet is open on the ventilation page.
