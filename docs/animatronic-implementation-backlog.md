@@ -551,7 +551,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - `AnimatronicEntity.startVentRoute(entryColumn, leftExit)` follows configured cell centers automatically. It waits in FIFO order when a cell is occupied and atomically transfers its reservation when advancing.
   - The left and right bottom corner cells represent the two physical office openings; their configured world positions must be placed at those openings.
   - The current roster has not yet been assigned ventilation behavior, so the movement API is ready for character integration but no existing animatronic enters it yet.
-  - Audio-lure selection/activation and character-specific attraction/repulsion behavior remain pending; their tuning values are intentionally not invented.
+  - The shared timed audio-lure state is implemented as an API (`SharedMechanics.activateVentLure`); vent-based entities can query their grid distance to it. Player-side selection/activation and character-specific attraction/repulsion behavior remain pending; duration and radius are not hardcoded.
 
 
 ### Ventilation passage queue
@@ -596,6 +596,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - **Implementation notes:**
   - `SharedMechanics.beginGuardProtection()` starts or refreshes a shared 60-tick timer (3 seconds at 20 TPS).
   - The current lethal office-arrival check respects the timer; an entity does not kill the guard during the protected interval.
+  - The timer starts only when a qualifying non-lethal encounter calls `SharedMechanics.beginGuardProtection()`; no current roster encounter calls it yet.
   - The timer does not pause or freeze animatronic movement.
   - The specific non-lethal encounter events that call `beginGuardProtection()` will be connected as individual attack mechanics are implemented.
 
