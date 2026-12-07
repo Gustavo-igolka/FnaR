@@ -7,6 +7,7 @@ import com.gustavo.fnaf.net.ActionPayload;
 import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
+import com.gustavo.fnaf.net.VentMapPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -36,6 +37,8 @@ public class FnaRClient implements ClientModInitializer {
 	private static final boolean[] wasTabletKeyDown = new boolean[TABLET_KEYS.length];
 	private static boolean tabletOpen = false;
 	private static int tabletPage = 0;
+	private static int ventConfiguredMask = 0;
+	private static int ventOccupiedMask = 0;
 
 	@Override
 	public void onInitializeClient() {
@@ -52,6 +55,11 @@ public class FnaRClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(MaskStatePayload.TYPE,
 				(payload, ctx) -> mask = payload.on());
+
+		ClientPlayNetworking.registerGlobalReceiver(VentMapPayload.TYPE, (payload, ctx) -> {
+			ventConfiguredMask = payload.configuredMask();
+			ventOccupiedMask = payload.occupiedMask();
+		});
 
 		ClientPlayNetworking.registerGlobalReceiver(CameraViewPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
 			cameraView = payload.active();
@@ -146,12 +154,16 @@ public class FnaRClient implements ClientModInitializer {
 				for (int col = 0; col < 5; col++) {
 					int cx = sx + col * (cell + gap);
 					int cy = sy + row * (cell + gap);
-					gui.fill(cx, cy, cx + cell, cy + cell, 0xFF263B48);
+					int index = row * 5 + col;
+					int fill = (ventOccupiedMask & (1 << index)) != 0 ? 0xFF81513B
+							: (ventConfiguredMask & (1 << index)) != 0 ? 0xFF285667 : 0xFF263B48;
+					gui.fill(cx, cy, cx + cell, cy + cell, fill);
 					gui.fill(cx, cy, cx + cell, cy + 1, 0xFF547080);
-					gui.drawCenteredString(Minecraft.getInstance().font, (col + 1) + ":" + (row + 1), cx + cell / 2, cy + cell / 2 - 4, 0xFFB8D7E5);
+					String cellLabel = (ventOccupiedMask & (1 << index)) != 0 ? "●" : (col + 1) + ":" + (row + 1);
+					gui.drawCenteredString(Minecraft.getInstance().font, cellLabel, cx + cell / 2, cy + cell / 2 - 4, 0xFFB8D7E5);
 				}
 			}
-			gui.drawCenteredString(Minecraft.getInstance().font, "Сеть вентиляции 5 × 3", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
+			gui.drawCenteredString(Minecraft.getInstance().font, "Сеть 5 × 3 · синие — настроены · ● — заняты", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
 		} else {
 			gui.drawCenteredString(Minecraft.getInstance().font, "РЕЖИМ КАМЕР", x + panelW / 2, y + 95, 0xFF55DDAA);
 			gui.drawCenteredString(Minecraft.getInstance().font, "← / → — смена камеры", x + panelW / 2, y + 113, 0xFFFFFFFF);
