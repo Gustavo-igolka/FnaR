@@ -492,7 +492,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Front-window queue
 
-- **Status:** Planned
+- **Status:** Shared FIFO reservation implemented; integration with individual window animatronics and in-game testing pending
 - **Rule:** Only one animatronic may occupy the front office window at a time.
 - **Expected behavior:**
   1. An animatronic requests permission to appear at the window.
@@ -501,9 +501,10 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   4. When the current occupant leaves or disappears, the next queued request may be processed.
 - **Scope:** Shared by all animatronics whose mechanics use the front window, including Endo-01 and Withered Foxy.
 - **Implementation notes:**
-  - The queue is a shared window mechanic, not a separate animatronic.
-  - It must prevent two window animatronics from occupying the window simultaneously.
-  - Queue ordering, duplicate requests, cancellation, and priority rules have not yet been specified.
+  - Implemented in `SharedMechanics` as one reserved window slot and a FIFO wait queue.
+  - `AnimatronicEntity` exposes request/release methods; a window-based animatronic must request the slot before appearing and check whether it owns the slot.
+  - Duplicate requests are ignored, removal cancels a queued request, and the next waiter receives the slot when the current occupant releases it.
+  - Priority is not supported; arrival order is FIFO.
 
 ### Point-and-click threats
 
@@ -522,12 +523,12 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Ventilation network and office entrances
 
-- **Status:** Planned
+- **Status:** 5×3 grid, persistent cell setup, shortest-path routing, queued cell movement, and tablet display implemented; individual animatronic hookup and in-game testing pending
 - **Purpose:** A separate movement route and tactical system for animatronics that use the ventilation.
 - **Tablet interface:**
   - **S** opens/closes the tablet.
   - While it is open, **Q** selects ventilation and **E** selects cameras.
-  - The ventilation page displays a top-down map of the network.
+  - The ventilation page displays the 5×3 top-down map. Configured cells are highlighted; occupied cells display a marker.
   - Animatronics are represented by icons showing their current grid cells.
 - **Network layout:**
   - The map is a grid of **5 columns × 3 rows** (15 cells total).
@@ -544,15 +545,18 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The response to the audio lure is animatronic-specific: an animatronic may approach the sound, move away from it, or ignore it.
   - The audio lure changes an animatronic's movement target/behavior; it does not teleport the animatronic.
 - **Implementation notes:**
-  - Treat the ventilation grid, movement/pathfinding, tablet map, and ventilation tools as separate but connected systems.
-  - The two bottom exits must map to the two physical office openings.
-  - Ventilation movement is automatic; tools influence movement rather than allowing the player to move animatronics manually.
-  - Exact movement speed, route-selection rules, audio-lure radius/duration/cooldown, and each animatronic's response are not yet specified.
+  - The 15 world-space cell centers are stored in `FnafData` and persist between sessions.
+  - Configure a cell by standing at its center and using `/fnaf vent set <column 1-5> <row 1-3>`. Use `/fnaf vent list` to inspect configured points and `/fnaf vent clear <column> <row>` to remove one.
+  - `VentNetwork` calculates a shortest four-directional grid path from a selected top-edge entry column to either bottom corner exit.
+  - `AnimatronicEntity.startVentRoute(entryColumn, leftExit)` follows configured cell centers automatically. It waits in FIFO order when a cell is occupied and atomically transfers its reservation when advancing.
+  - The left and right bottom corner cells represent the two physical office openings; their configured world positions must be placed at those openings.
+  - The current roster has not yet been assigned ventilation behavior, so the movement API is ready for character integration but no existing animatronic enters it yet.
+  - Audio-lure selection/activation and character-specific attraction/repulsion behavior remain pending; their tuning values are intentionally not invented.
 
 
 ### Ventilation passage queue
 
-- **Status:** Planned
+- **Status:** FIFO cell occupancy and waiting implemented; in-game testing and character hookup pending
 - **Purpose:** Prevent multiple animatronics from occupying or passing through the same narrow ventilation passage at the same time.
 - **Expected behavior:**
   1. An animatronic attempts to enter or pass through a ventilation passage.
@@ -560,13 +564,14 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   3. Once the occupying animatronic leaves the passage, the next waiting animatronic may proceed.
 - **Scope:** Shared by animatronics that travel through the ventilation network.
 - **Implementation notes:**
-  - Waiting animatronics should retain their movement target and resume movement when the passage becomes available.
-  - The system must prevent overlapping occupancy and handle an animatronic being disabled, removed, or rerouted while waiting.
-  - Exact queue ordering, passage reservation boundaries, and cancellation rules are not yet specified.
+  - Each grid cell has one owner and a FIFO waiting queue.
+  - A waiting entity retains its current cell while waiting for the next one, preventing it from being overtaken or overlapping another occupant.
+  - Entity removal cancels queued requests and releases its current cell.
+  - Queue advancement is server-side; the tablet receives the current occupancy mask.
 
 ### Selective door-opening obstruction
 
-- **Status:** Planned
+- **Status:** Shared blocking API and path obstruction check implemented; per-character assignment and in-game testing pending
 - **Purpose:** Allow selected animatronics to occupy or block a doorway, preventing other animatronics from using that door while it is blocked.
 - **Expected behavior:**
   1. An animatronic with a door-blocking behavior occupies or blocks a designated door.
@@ -574,12 +579,14 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   3. They wait until the door becomes available, or follow their own specified alternative behavior.
 - **Scope:** Only animatronics explicitly assigned this behavior can block door openings. It is not a default property of every animatronic. This is a lightweight occupancy/blocking rule, not a full door queue equivalent to the front-window or ventilation queues.
 - **Implementation notes:**
-  - Door blocking must be shared state so all relevant animatronics recognize the same obstruction.
-  - Which animatronics can block doors, how they release a door, and what waiting animatronics do if another route is available remain to be specified.
+  - `Animatronic.canBlockDoor` is an explicit per-character capability flag; it defaults to false. Only entries configured true can reserve a doorway through `AnimatronicEntity.tryOccupyDoor`.
+  - The shared reservation is checked by route movement, so other animatronics treat an occupied opening as obstructed even if the physical door block is open.
+  - Reservations are released when the owning entity releases the opening or is removed.
+  - No current roster entry has been assigned this ability yet; the flag is intentionally not enabled for everyone.
 
 ### Guard protection interval after an attack
 
-- **Status:** Planned
+- **Status:** 60-tick protection timer and lethal office-check guard implemented; attack trigger hookup and in-game testing pending
 - **Purpose:** Give the guard a short recovery interval after a dangerous encounter so separate threats do not hit back-to-back with no reaction window.
 - **Expected behavior:**
   1. When a qualifying dangerous encounter/attack is resolved, a temporary protection interval begins.
@@ -587,9 +594,10 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   3. When the interval ends, normal threat consequences apply again.
 - **Initial target duration:** Approximately **3 seconds**; this is a proposed starting value and may be adjusted during balancing.
 - **Implementation notes:**
-  - Treat protection as a shared guard-level system rather than implementing independent, conflicting timers in each animatronic.
-  - Protection should prevent an immediate consecutive lethal outcome, not automatically freeze animatronics or cancel their movement and behavior.
-  - The exact events that start protection, whether repeated events refresh the timer, and which threat effects are blocked remain to be specified.
+  - `SharedMechanics.beginGuardProtection()` starts or refreshes a shared 60-tick timer (3 seconds at 20 TPS).
+  - The current lethal office-arrival check respects the timer; an entity does not kill the guard during the protected interval.
+  - The timer does not pause or freeze animatronic movement.
+  - The specific non-lethal encounter events that call `beginGuardProtection()` will be connected as individual attack mechanics are implemented.
 
 ### Debug movement-path visualization
 
