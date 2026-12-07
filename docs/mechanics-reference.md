@@ -1,478 +1,502 @@
-# FnaR — Mechanics Reference
+# FNaR — справочник реализованных механик
 
-This document is the consolidated reference for gameplay mechanics discussed and specified for FnaR. It separates features confirmed in the code/in-game from mechanics that have only been designed. A mechanic being documented does not automatically mean it is implemented.
+> **Область документа:** только поведение, которое присутствует в исходном коде ветки `feature/guard-equipment`.
+> Документ составлен по реализации на коммите перед этим обновлением. Он не описывает механики, которые обсуждались или записаны в планах, но ещё не запрограммированы.
+>
+> **Важно:** текущая реализация — технический прототип ночи с офисом, охранником и четырьмя аниматрониками FNaF 1. Это не полный набор механик оригинальной FNaF и не готовый сюжетный режим.
 
-## Status legend
+## 1. Общая структура игрового цикла
 
-- **Tested** — implemented and confirmed working in Minecraft.
-- **Implemented / testing status unknown** — code exists, but current in-game confirmation is not recorded here.
-- **Designed** — mechanic has been specified, but implementation is not confirmed.
-- **Partially specified** — core idea is known; important timings, values, or edge cases remain open.
-- **Reserved** — character/system is listed for future design; no mechanic has been specified.
+В игре есть серверная система управления ночью (`NightManager`). Она отвечает за:
+
+- запуск и остановку ночи;
+- назначение одного игрока охранником;
+- фиксацию охранника на посту;
+- состояние левой и правой двери;
+- маску, камеры, фонарик и общий заряд;
+- создание аниматроников и обработку их ходов;
+- проверку победы и поражения;
+- очистку временных сущностей и эффектов после завершения.
+
+Клиент отправляет серверу нажатия клавиш специальными сетевыми пакетами. Сервер является главным источником состояния: именно он меняет двери, режимы охранника, заряд и состояние ночи. Клиент отображает маску, переключает камеру наблюдения и отправляет действия.
+
+Ночь запускается взаимодействием с блоком поста охранника. Также её можно запустить административной командой, но этот вариант не назначает игрока охранником.
+
+## 2. Блоки и предметы
+
+### 2.1. Пост охранника
+
+Блок: `fnar:guard_post`.
+
+- Имеет металлический звук и прочность 2.0.
+- Его физическая форма занимает нижнюю половину блока.
+- При взаимодействии ПКМ без предмета запускает ночь.
+- Игрок, нажавший на пост, становится охранником этой ночи.
+- Если ночь уже запущена, повторное взаимодействие не запускает вторую ночь; игроку выводится сообщение с командой остановки.
+- При старте игрок переносится в центр поста с небольшим вертикальным смещением.
+- Во время ночи игрок не может нормально перемещаться: скорость движения блокируется, а сервер дополнительно возвращает игрока к координатам поста, если тот отдалился от них по горизонтали.
+
+Пост также служит центром поиска дверей: при изменении состояния система ищет блоки дверей вокруг него.
+
+### 2.2. Левая и правая двери
+
+Блоки: `fnar:left_door` и `fnar:right_door`.
+
+Каждая дверь имеет состояние `OPEN`.
+
+- **Закрытая дверь:** имеет полную коллизию и физически блокирует проход.
+- **Открытая дверь:** коллизия отсутствует, поэтому через неё можно пройти.
+- При переключении состояния воспроизводится звук открытия или закрытия железной двери.
+- Управление левой и правой дверью независимое.
+- Система не требует вручную привязывать каждую дверь к посту: при переключении она сканирует область вокруг поста и меняет все найденные двери соответствующей стороны.
+
+Область поиска относительно поста: по 16 блоков влево/вправо и вперёд/назад, 4 блока вниз и 8 блоков вверх.
+
+Сторона определяется типом блока: дверь, зарегистрированная как левая, управляется левой клавишей; зарегистрированная как правая — правой.
+
+### 2.3. Жезл маршрутов
+
+Предмет: `fnar:route_wand`.
+
+- Не складывается в стаки.
+- Добавлен во вкладку инструментов и утилит.
+- Используется для настройки маршрутов аниматроников.
+- Перед использованием нужно выбрать аниматроника командой `/fnaf select`.
+- ПКМ по блоку добавляет в выбранный маршрут точку на один блок выше нажатого блока.
+- Shift+ПКМ удаляет последнюю точку маршрута.
+- После действия игрок получает сообщение с названием маршрута и количеством точек.
+- Жезл не перемещает аниматроника во время ночи и не задаёт ему интеллект: он только редактирует сохранённый маршрут.
+
+## 3. Охранник и управление
+
+### 3.1. Назначение охранника и блокировка движения
+
+При запуске ночи через пост:
+
+1. Игрок назначается охранником.
+2. Запоминаются координаты поста.
+3. Скорость движения игрока блокируется временным модификатором атрибута.
+4. Игрок переносится на пост.
+5. Сервер отправляет клиенту состояние «игрок — охранник».
+6. На каждом серверном тике проверяется горизонтальное отклонение от точки поста. Если игрок удалился дальше установленного порога, сервер телепортирует его обратно по X/Z.
+
+Поворот камеры игрока при этом не блокируется: охранник может осматриваться и направлять фонарик.
+
+При остановке ночи модификатор скорости снимается, а клиенту отправляется отключение режима охранника.
+
+### 3.2. Клавиши
+
+Управление активно только для назначенного охранника во время запущенной ночи и когда у клиента нет открытого экранного меню.
+
+| Клавиша | Действие |
+|---|---|
+| A | Переключить левую дверь |
+| D | Переключить правую дверь |
+| W | Надеть или снять маску |
+| S | Включить или выключить камеры |
+| Z | Включить или выключить фонарик |
+| ← | Перейти к предыдущей камере |
+| → | Перейти к следующей камере |
+
+Действия A/D/W/S/Z отправляются по нажатию клавиши, а не непрерывно при её удержании. Стрелки работают только в режиме камер и также обрабатываются по новому нажатию.
+
+Если игрок открывает экранное меню, клиент сбрасывает внутреннее отслеживание нажатий, чтобы после закрытия меню удерживаемая клавиша не считалась новым действием.
+
+### 3.3. Отображение состояния
+
+Во время ночи сервер обновляет строку статуса каждые 5 серверных тиков (примерно 4 раза в секунду при 20 TPS).
+
+В строке показываются:
+
+- игровое время;
+- состояние левой двери;
+- состояние правой двери;
+- включена ли маска;
+- включены ли камеры;
+- включён ли фонарик;
+- оставшийся заряд в процентах с одним знаком после запятой.
+
+Сообщение выводится в action bar, а не отдельным окном интерфейса.
+
+## 4. Маска
+
+Маска переключается клавишей W.
+
+- Состояние хранится на сервере.
+- При надевании маски камеры автоматически выключаются.
+- При снятии маски камеры автоматически не включаются.
+- Маска не расходует заряд.
+- При остановке ночи маска сбрасывается.
+
+Клиент получает отдельный сетевой пакет о состоянии маски и рисует поверх игрового изображения простую экранную накладку:
+
+- затемнённые верхняя и нижняя части экрана;
+- затемнённые боковые области;
+- узкая центральная область обзора;
+- тонкие тёмные границы сверху и снизу смотровой щели.
+
+Это именно HUD-наложение, а не надетая на модель игрока 3D-маска. Отдельная текстура или полноценная модель маски в этой реализации не используется.
+
+## 5. Камеры наблюдения
+
+### 5.1. Настройка точек камер
+
+Точки камер задаются командой `/fnaf camera add`.
+
+При выполнении команды сохраняются:
+
+- точные координаты игрока X/Y/Z;
+- горизонтальный угол взгляда (yaw);
+- вертикальный угол взгляда (pitch).
+
+Таким образом, камера при просмотре появляется не просто в нужном месте, но и смотрит в том направлении, куда смотрел игрок при её сохранении.
+
+Точки сохраняются в данных мира и переживают перезапуск сервера.
+
+Команды:
+
+- `/fnaf camera add` — добавить точку в текущей позиции и направлении взгляда;
+- `/fnaf camera list` — вывести все точки с координатами и углами;
+- `/fnaf camera clear` — удалить все точки.
+
+### 5.2. Просмотр камер
+
+Клавиша S включает режим камер.
+
+Условия включения:
+
+- в мире должна быть хотя бы одна сохранённая точка камеры;
+- у ночи должен оставаться заряд.
+
+При включении:
+
+1. Маска снимается.
+2. Состояние планшета/просмотра камер отмечается как открытое.
+3. Выбирается первая точка.
+4. Создаётся невидимая, неуязвимая и неподвижная стойка для брони.
+5. Стойка перемещается в координаты выбранной точки и получает сохранённый угол обзора.
+6. Клиент переключает игровую камеру игрока на эту стойку.
+
+Переключение точек выполняется стрелками влево и вправо. Переход циклический: после последней точки следующая ведёт к первой, а перед первой предыдущая ведёт к последней.
+
+При переключении стойка перемещается к новой точке, меняет направление взгляда, а клиент продолжает смотреть через неё.
+
+При выключении камер стойка удаляется, клиентская камера возвращается к игроку, а состояние просмотра камер сбрасывается.
+
+**Ограничение текущей реализации:** это система переключения перспективы между сохранёнными точками. Полноценный планшетный GUI с изображениями камер, картой помещений, помехами или отдельными кнопками в интерфейсе в коде пока не реализован.
+
+### 5.3. Совместимость с маской и зарядом
+
+- Маска и камеры не могут быть активны одновременно.
+- Включение маски выключает камеры.
+- Включение камер снимает маску.
+- Камеры расходуют общий заряд со скоростью 0,35% в секунду.
+- При нулевом заряде камеры отключаются автоматически.
+
+## 6. Фонарик
+
+Фонарик переключается клавишей Z.
+
+### 6.1. Направление и дальность
+
+Фонарик направлен туда, куда смотрит текущая игровая камера охранника.
+
+- В обычном режиме направление берётся от взгляда игрока.
+- В режиме камер направление берётся от взгляда выбранной камеры.
+- Дальность светового луча — до 12 блоков.
+- Луч строится временными невидимыми блоками света Minecraft с уровнем освещения 12.
+- Точки света расставляются вдоль направления взгляда с шагом примерно 0,65 блока.
+- Повторяющиеся позиции блоков света не ставятся повторно в рамках одного обновления.
+- Луч прекращается при встрече с занятым блоком или границей незагруженного чанка.
+- Периодически вдоль луча появляются частицы END_ROD.
+
+Обновление луча выполняется раз в 4 серверных тика. Перед построением нового луча временные источники предыдущего обновления удаляются.
+
+При выключении фонарика, завершении ночи или сбросе системы временные блоки света очищаются: каждый оставшийся блок `minecraft:light`, поставленный системой, заменяется воздухом.
+
+### 6.2. Определение цели фонарика
+
+Система отдельно определяет, куда направлен фонарик. Это состояние передаётся через общий трекер действий и может использоваться механиками аниматроников.
+
+В обычном режиме проверяются:
+
+- переднее окно;
+- левая дверь;
+- правая дверь.
+
+Для этого выполняется лучевая проверка блоков на расстоянии до 12 блоков. Переднее окно считается целью, если сохранённая точка окна находится впереди взгляда, не дальше 12 блоков, не закрыта препятствием и достаточно близко к направлению луча (допуск 1,25 блока).
+
+Если луч попадает в блок двери офиса, определяется её сторона.
+
+В режиме камер целью считается текущая камера, а не объект в мире перед камерой.
+
+### 6.3. Расход заряда
+
+Включённый фонарик расходует 0,8% заряда в секунду. Фонарик не может включиться при нулевом заряде.
+
+## 7. Энергия
+
+В начале каждой ночи заряд равен 100%.
+
+Энергия общая для фонарика, камер и закрытых дверей. Расход рассчитывается каждый серверный тик.
+
+| Активная система | Расход |
+|---|---:|
+| Фонарик | 0,8% в секунду |
+| Камеры | 0,35% в секунду |
+| Левая закрытая дверь | 0,15% в секунду |
+| Правая закрытая дверь | 0,15% в секунду |
+
+Расход суммируется. Например, если одновременно включён фонарик, открыты камеры и закрыта одна дверь, общий расход составляет 1,3% в секунду.
+
+Открытые двери заряд не расходуют. Маска заряд не расходует.
+
+### 7.1. Что происходит при 0%
+
+Когда заряд достигает нуля:
+
+1. Фонарик выключается.
+2. Цель фонарика сбрасывается.
+3. Камеры выключаются.
+4. Маска снимается.
+5. Клиент получает обновлённое состояние маски.
+6. Левая и правая двери принудительно открываются.
+7. Игрок получает сообщение о полном отключении энергии.
+
+После этого нельзя снова включить фонарик или камеры, а закрытые двери нельзя закрыть повторно. Ночь при этом не завершается автоматически: игрок продолжает находиться в офисе без этих средств защиты, пока не победит или не проиграет.
+
+## 8. Игровое время, победа и поражение
+
+### 8.1. Длительность ночи
+
+Ночь состоит из шести игровых часов: от 12 AM до 6 AM.
+
+По умолчанию один игровой час длится 60 секунд, следовательно, стандартная ночь длится 6 минут.
+
+Длительность часа можно изменить командой:
+
+`/fnaf hour <seconds>`
+
+Допустимый диапазон — от 5 до 600 секунд на игровой час.
+
+Настройка задаётся в текущем состоянии менеджера ночи и не записывается в `FnafData` как постоянная настройка мира.
+
+### 8.2. Победа
+
+Когда проходит шесть игровых часов, ночь завершается победой:
+
+- сущности аниматроников удаляются;
+- охранник освобождается;
+- временные источники света и камера-наблюдатель очищаются;
+- клиентские режимы охранника и маски выключаются;
+- игрок получает заголовок `6 AM` и сообщение «Ты пережил ночь».
+
+### 8.3. Поражение
+
+Поражение происходит, если аниматроник достиг конечной точки офиса и находится достаточно близко к охраннику.
+
+При поражении:
+
+- ночь останавливается;
+- проигравший аниматроник определяется по его типу;
+- проигрывается звук крика Enderman;
+- на экране отображается имя аниматроника и сообщение «Ты проиграл»;
+- сущности и временные эффекты очищаются, охранник освобождается.
+
+## 9. Аниматроники, присутствующие в коде
+
+В реестре и логике сейчас есть четыре аниматроника:
+
+- Bonnie — Бонни;
+- Chica — Чика;
+- Freddy — Фредди;
+- Foxy — Фокси.
+
+У каждого есть отдельная сущность, текстура, маршрут и параметр ИИ. Сущности неуязвимы, сохраняются обязательными на время существования и не удаляются из-за удаления игрока далеко от них. При этом сами аниматроники не сохраняются в мире между перезапусками/ночами: при запуске ночи они создаются заново, при остановке удаляются.
+
+Базовые атрибуты сущности:
+
+- здоровье: 40;
+- скорость движения: 0,28;
+- дальность обнаружения/навигации: 64 блока;
+- размер коллизии: 0,6 × 1,95 блока.
+
+### 9.1. Система интеллекта и рулетки
+
+Каждый аниматроник получает попытку сделать ход через свой интервал:
+
+| Аниматроник | Интервал попытки |
+|---|---:|
+| Freddy | 3 секунды |
+| Bonnie | 5 секунд |
+| Chica | 5 секунд |
+| Foxy | 7 секунд |
+
+Интервал измеряется в тиках: соответственно 60, 100, 100 и 140 тиков при стандартных 20 TPS.
+
+При каждой попытке генерируется случайное целое число от 1 до 20. Если результат меньше или равен значению ИИ аниматроника, его ход срабатывает. В противном случае он остаётся на месте до следующей попытки.
+
+Значение ИИ по умолчанию — 10, то есть вероятность успешной попытки составляет 10 исходов из 20 (50%). Команда настройки принимает значения от 1 до 20. Значение 20 означает успешную каждую попытку; значение 1 — только при выпадении единицы.
+
+ИИ влияет на вероятность продвижения, а не напрямую на скорость ходьбы сущности.
+
+### 9.2. Маршруты
+
+Маршрут — это упорядоченный список блок-позиций, по которым аниматроник перемещается с помощью навигации Minecraft.
+
+- Для запуска маршрута требуется минимум 2 точки.
+- Первая точка является стартовой.
+- Остальные точки достигаются последовательно.
+- Каждая успешная попытка рулетки переводит обычного аниматроника на следующую точку, если до неё существует достижимый путь.
+- Аниматроник не делает шаг, если навигация не может построить достижимый путь к следующей точке.
+- После последней точки он направляется к отдельной конечной точке офиса — позиции поста охранника.
+- Когда он достигает офиса, игроку поблизости показывается предупреждение «[Имя] у офиса!».
+- Если аниматроник застрял в навигации, раз в 200 тиков выполняется дополнительная проверка пути; при наличии пути сущность переносится на текущую целевую точку.
+
+У Freddy предусмотрено до девяти альтернативных маршрутов. При старте ночи случайно выбирается один из настроенных маршрутов Freddy, содержащих минимум две точки. У Bonnie, Chica и Foxy используется по одному маршруту.
+
+### 9.3. Двери и отступление аниматроников
+
+Все четыре текущих аниматроника помечены в коде как использующие дверную защиту.
+
+Если дверь закрыта на отрезке между последней точкой маршрута и постом охранника, аниматроник не должен пройти сквозь неё или обойти её навигацией. Проверка выполняется по геометрическому отрезку между последней точкой маршрута и позицией поста, с поиском закрытого блока двери рядом с этим отрезком.
+
+Если дверь закрывается уже во время движения к офису, система также обнаруживает это.
+
+При обнаружении закрытой двери аниматроник:
+
+- останавливает навигацию;
+- возвращается к первой точке маршрута;
+- сбрасывает индекс маршрута;
+- сбрасывает состояние предупреждения у офиса;
+- начинает путь заново.
+
+Для Foxy дополнительно сбрасывается фаза подготовки к рывку.
+
+Это отступление реализовано как общий механизм дверной защиты, а не как отдельный AI-алгоритм для каждого персонажа.
+
+### 9.4. Особенность Foxy
+
+Foxy не продвигается по маршруту обычным образом.
+
+- У него есть три фазы подготовки.
+- Каждая успешная попытка рулетки увеличивает фазу на единицу.
+- После достижения третьей фазы Foxy переходит в режим бега.
+- В режиме бега он самостоятельно проходит следующие точки маршрута одну за другой, без ожидания новых успешных бросков рулетки.
+- Скорость навигации в режиме бега выше обычной: коэффициент 1,7 вместо 1,0.
+- При достижении офиса он использует ту же конечную точку и общую проверку поражения.
+- Если закрытая дверь перекрывает путь к офису, Foxy отступает к началу маршрута и теряет весь накопленный прогресс подготовки.
+
+В коде не реализованы отдельные стадии «выглядывания» с уникальной анимацией или отдельный таймер атаки: фазы представлены числовым счётчиком.
+
+## 10. Настройка маршрутов и параметров мира
+
+Данные сохраняются в `SavedData` мира под ключом `fnaf_data` (в хранилище Overworld).
+
+Сохраняются:
+
+- маршруты всех аниматроников;
+- значения ИИ;
+- точки камер и направления взгляда;
+- координаты точки появления у переднего окна.
+
+Состояние текущей ночи, текущий заряд, активная маска, включённый фонарик и текущая выбранная камера не являются постоянными сохранёнными настройками: при новой ночи состояние инициализируется заново.
+
+### 10.1. Административные команды
+
+Все команды находятся под корневой командой `/fnaf` и требуют уровень разрешений 2 или выше.
+
+| Команда | Фактическое действие |
+|---|---|
+| `/fnaf start` | Запускает ночь без назначения охранника |
+| `/fnaf stop` | Останавливает текущую ночь и очищает её сущности |
+| `/fnaf info` | Показывает ИИ, интервал рулетки и количество точек маршрутов |
+| `/fnaf debug` | Включает/выключает глобальный вывод результатов рулетки |
+| `/fnaf wand` | Выдаёт жезл маршрутов |
+| `/fnaf ai <name> <value>` | Устанавливает ИИ от 1 до 20 |
+| `/fnaf select <name> [route]` | Выбирает аниматроника и маршрут для редактирования |
+| `/fnaf clear <name> [route]` | Очищает выбранный маршрут |
+| `/fnaf hour <seconds>` | Задаёт длительность игрового часа от 5 до 600 секунд |
+| `/fnaf camera add` | Сохраняет точку камеры |
+| `/fnaf camera list` | Показывает сохранённые камеры |
+| `/fnaf camera clear` | Удаляет все камеры |
+| `/fnaf window set` | Сохраняет позицию игрока как точку переднего окна |
+| `/fnaf window info` | Показывает координаты точки переднего окна |
+| `/fnaf window clear` | Удаляет точку переднего окна |
+
+Допустимые имена аниматроников: `bonnie`, `chica`, `freddy`, `foxy`.
+
+У Freddy можно выбрать маршрут с номером от 1 до 9. Для остальных аниматроников фактически используется маршрут №1.
+
+### 10.2. Отладка рулетки
+
+Когда включён режим `/fnaf debug`, после каждой попытки рулетки сервер отправляет всем игрокам сообщение:
+
+- какой аниматроник проверялся;
+- какое число выпало;
+- какое значение ИИ у него установлено;
+- сработал ли ход.
+
+Отладка не меняет вероятность и не заставляет аниматроника двигаться.
+
+## 11. Служебный трекер действий игрока
+
+В коде есть общий `PlayerActionTracker`, который хранит снимок состояния охранника и умеет сообщать подписчикам о переходах:
+
+- планшет/камеры открыты или закрыты;
+- выбранная камера изменилась;
+- маска надета или снята;
+- фонарик включён или выключен;
+- изменилось направление/цель фонарика;
+- левая или правая дверь открыта/закрыта.
+
+Для события сохраняются состояние до изменения и состояние после изменения. Также определяются типы цели фонарика: ничего, левая дверь, правая дверь, переднее окно или камера.
+
+Это инфраструктура для реакции игровых механик на действия игрока. В текущем коде нет зарегистрированных слушателей, которые добавляли бы отдельные эффекты аниматроников на эти события. Поэтому сам факт наличия события, например `FLASHLIGHT_TARGET_CHANGED`, не означает, что уже существует отдельная механика аниматроника, реагирующая на него.
+
+## 12. Сетевые сообщения между клиентом и сервером
+
+В реализации используются четыре типа пакетов:
+
+- `action` — клиент сообщает серверу номер действия охранника;
+- `guard_state` — сервер сообщает клиенту, включён ли режим охранника;
+- `mask_state` — сервер сообщает клиенту состояние маски;
+- `camera_view` — сервер сообщает клиенту, нужно ли переключить перспективу на сущность камеры и какой у неё ID.
+
+Сервер принимает действия охранника только от игрока, который назначен охранником текущей ночи. Действия других игроков игнорируются.
+
+## 13. Что НЕ является реализованной механикой на текущем коммите
+
+Следующие функции не следует считать готовыми только потому, что они обсуждались, упоминались в backlog или частично подготовлены служебными структурами:
+
+- сюжетный режим, выбор сложности и последовательность ночей;
+- свободная игра с пользовательским выбором набора аниматроников через игровой интерфейс;
+- экономика, деньги, награды и магазин;
+- полноценный планшет с GUI и визуальной сеткой камер;
+- вентиляционная карта и перемещение по вентиляции;
+- аудиоприманка;
+- отдельные механики Golden Freddy, Endo-01 и всех аниматроников FNaF 2, FNaF 3 и FNaF 4;
+- отдельная логика реагирования аниматроников на маску, свет, камеру или звук;
+- анимации атак и полноценные скримеры с индивидуальными сценами;
+- отдельные модели маски, планшета и фонарика;
+- мультиплеерная система нескольких охранников или независимых параллельных ночей.
+
+В коде уже есть точка переднего окна, определение направления фонарика и типы событий действий игрока. Это подготовительные/общие механизмы, но сами по себе они не создают поведение Endo-01, Withered Foxy или других ещё не реализованных персонажей.
 
 ---
 
-# 1. Main game modes
-
-## Main menu and game mode selection
-**Status: Designed**
-
-The main menu offers:
-- **Story Mode** — a sequence of nights/rounds with a gradually increasing roster of active animatronics.
-- **Free Play** — the player configures the AI level of each animatronic individually.
-
-## Free Play
-**Status: Designed**
-
-- The player chooses the AI/intelligence level for every animatronic.
-- AI level **0** means that the animatronic is disabled.
-- The player can choose which threats to enable and how difficult each one should be.
-
-## Story Mode
-**Status: Designed; implementation intentionally postponed until the roster is large enough**
-
-- Story Mode consists of sequential rounds.
-- Animatronics selected in earlier rounds remain active in later rounds.
-- Each new round offers a new selection of animatronics; already selected animatronics must not appear again as new candidates.
-- First round: **5 candidates**.
-- Later rounds: **4 new candidates**.
-- Every selected animatronic uses **AI 7** in Story Mode.
-- Nights are shorter than in Free Play.
-
-### Difficulty selection
-
-| Difficulty | First round: choose from 5 | Each later round: choose from 4 |
-|---|---:|---:|
-| Easy | 2 | 1 |
-| Normal | 3 | 2 |
-| Hard | 4 | 3 |
-
-The more animatronics the player selects, the harder the run becomes.
-
-### Story Mode economy
-**Status: Designed**
-
-- The player earns money for surviving against selected animatronics.
-- Harder animatronics give a larger reward.
-- The agreed reward formula is **original animatronic price / 100**.
-- The minimum original price used for the reward calculation is **$500**.
-- The exact final payout algorithm and whether a payout is also shown after victory remain undecided.
-
----
-
-# 2. Office and player equipment
-
-## Office doors
-**Status: Implemented; door behavior was tested**
-
-- The office has left and right doors.
-- Door-based animatronics use the door state to determine whether they can enter or must change behavior.
-- A closed door is treated as an actual obstacle by the door-route movement logic; animatronics should not simply walk around it.
-- Exact behavior is animatronic-specific: some turn around, while others wait until the door opens.
-
-## Flashlight
-**Status: Tested**
-
-- Press **Z** to toggle the flashlight.
-- The flashlight produces dynamic light at approximately level 12.
-- The light is projected along the player's view ray, up to approximately 12 blocks.
-- Solid obstacles stop the light; unloaded chunks are not traversed.
-- Occasional END_ROD particles provide a visual indication of the beam.
-- Flashlight use drains office power by **0.8% per second**.
-- Temporary light blocks are tracked and removed when the flashlight is disabled or the game stops/resets.
-- Animatronics may have different flashlight interactions: some are repelled, some must be illuminated for a duration, and some punish the player for shining the flashlight on them.
-
-## Mask
-**Status: Implemented; basic overlay/state exists, full encounter behavior is animatronic-specific**
-
-- The player can equip the mask.
-- The mask has a first-person overlay with darkened edges and a narrow viewing opening.
-- The mask state is synchronized to the client.
-- Mask use and camera mode are mutually exclusive.
-- Several animatronics require the player to equip the mask as a defensive response.
-- The exact mask controls and timing windows are not globally defined; each encounter specifies its own response.
-
-## Cameras / tablet
-**Status: Camera system implemented; individual threats and some camera interactions are designed**
-
-- The player can open the tablet and view configured camera points.
-- Pressing **S** toggles camera mode.
-- Arrow keys switch between configured camera points.
-- Camera positions are saved in persistent NBT data as position and view direction.
-- The `/fnaf camera add` command saves the player's current position and facing as a camera point.
-- The `/fnaf camera list` command lists configured camera points.
-- The `/fnaf camera clear` command clears configured camera points.
-- Camera anchors are invisible, invulnerable, no-gravity ArmorStands.
-- Camera mode drains office power by **0.35% per second**.
-- Camera mode and mask use are mutually exclusive.
-- The flashlight can still be used while viewing cameras.
-- The camera system can host animatronic-specific interactions, such as the Puppet's music box, Mangle's camera encounter, Phantoms, and Springtrap's audio lure.
-
-## Power system
-**Status: Tested**
-
-- The night begins with **100% power**.
-- Flashlight: **0.8% per second**.
-- Cameras: **0.35% per second**.
-- Each closed office door: **0.15% per second**.
-- When power reaches **0%**:
-  - the flashlight switches off;
-  - camera mode is disabled;
-  - the mask is removed;
-  - both office doors open;
-  - the player receives a notification.
-- At 0% power, the player cannot close the doors or turn on the flashlight/cameras.
-- Power is a shared resource; the listed equipment drains it while active.
-
-## Guard positioning and camera presentation
-**Status: Tested**
-
-- The guard's sitting position is lowered by **0.35 blocks**.
-- The mask state and overlay are synchronized to the client.
-- Camera points persist in NBT, including position and yaw/pitch.
-- Camera mode switches the player's view to the selected camera anchor and restores the player's normal camera when exited.
-- Camera anchors are cleaned up when the relevant game/session stops.
-
----
-
-# 3. Shared animatronic systems
-
-## Front office window queue
-**Status: Designed**
-
-Only one animatronic may occupy the front office window at a time.
-
-1. An animatronic requests access to the window.
-2. If the window is empty, it may appear.
-3. If another animatronic occupies the window, the request waits.
-4. When the current occupant leaves, the next eligible request may be processed.
-
-Known users of this system:
-- Endo-01.
-- Withered Foxy.
-
-Queue ordering, priority, duplicate requests, and cancellation rules are not yet specified.
-
-## Ventilation network
-**Status: Designed**
-
-The ventilation system is a separate movement network shown on the tablet.
-
-- Press **Q** while the tablet is open to switch to the ventilation panel.
-- The ventilation map is a top-down grid of **5 columns × 3 rows**.
-- Animatronics are shown as icons in their current cells.
-- Animatronics enter from the top edge.
-- Two exits at the bottom correspond to the left and right physical office vents.
-- The two physical office openings have no shutters or closing doors.
-- An animatronic's grid position and its physical office presence must remain synchronized.
-- The player can use tools on the ventilation map.
-- One planned tool is an audio lure that affects animatronics within a radius.
-- The lure may attract or repel an animatronic; its response depends on the character.
-- The lure influences movement; it does not teleport animatronics.
-
-## Audio lure
-**Status: Designed; behavior varies by animatronic**
-
-Known character-specific responses:
-- **Withered Chica:** affected by the lure; exact direction/effectiveness still to be specified.
-- **Toy Bonnie:** affected less than Withered Chica.
-- **Balloon Boy:** completely ignores the lure.
-- **Endo-02:** responds with a guaranteed **100%** chance and moves toward the sound.
-- **Springtrap:** a special camera-interface lure produces a sound that attracts him; after reaching the lure location he waits for a while, then resumes moving toward the office.
-
-The lure's radius, duration, cooldown, resource cost, and general pathfinding rules remain unspecified.
-
-## Point-and-click threat interaction
-**Status: Designed**
-
-A threat can spawn a clickable object at a designated point. The player must click the correct object before a timer expires. The object may use sound to draw attention. If the timer expires, the responsible animatronic applies its failure consequence.
-
-Initial use: Toy Chica's cupcake.
-
----
-
-# 4. Animatronic mechanics
-
-The following entries record the mechanics described for the project. Unless explicitly marked otherwise in the office/equipment sections, their implementation is **designed**, not confirmed.
-
-## FNaF 1
-
-### Freddy
-- Classic Freddy animatronic.
-- The basic classic animatronic movement/office framework exists in the project.
-- Character-specific route, timing, and AI scaling are not fully recorded in this reference.
-
-### Bonnie
-- Classic Bonnie animatronic.
-- Uses the classic animatronic framework.
-- Character-specific route, timing, and AI scaling are not fully recorded in this reference.
-
-### Chica
-- Classic Chica animatronic.
-- Uses the classic animatronic framework.
-- Character-specific route, timing, and AI scaling are not fully recorded in this reference.
-
-### Foxy
-- Classic Foxy animatronic.
-- Uses the classic animatronic framework.
-- Character-specific route, timing, and AI scaling are not fully recorded in this reference.
-
-### Golden Freddy
-**Status: Designed**
-- When the player closes the tablet, Golden Freddy has a chance to appear in the office.
-- The player must quickly equip the mask.
-- Equipping the mask makes him disappear immediately.
-- AI level affects appearance frequency.
-- He is an office encounter and does not occupy the front window.
-
-### Endo-01
-**Status: Designed**
-- Appears at the front office window.
-- Shining the flashlight on Endo-01 kills the player.
-- He disappears automatically after several seconds.
-- AI level affects appearance frequency.
-- Uses the shared front-window queue.
-
----
-
-## FNaF 2
-
-### Withered Freddy (Old Freddy)
-**Status: Designed**
-- Moves very slowly from the right office door toward the left door.
-- If the next door is closed, he turns around and walks toward the opposite door.
-- Continues moving between the doors, reversing direction when blocked.
-- AI level affects movement speed.
-- The mechanic requires sustained player attention.
-
-### Withered Bonnie
-**Status: Designed**
-- Appears directly in front of the player in the office.
-- The player must quickly equip the mask.
-- The office light flickers during the encounter.
-- He does not disappear immediately; the encounter lasts several seconds.
-- After the encounter, he disappears.
-- AI affects appearance frequency.
-- The exact failure consequence for not equipping the mask is not specified.
-
-### Withered Chica
-**Status: Designed**
-- Crawls through the ventilation network toward the office.
-- The audio lure can influence her movement.
-- When she enters the office, the player has a limited time to equip the mask.
-- If the mask is equipped in time, she leaves.
-- Exact AI scaling and timer values are not specified.
-
-### Withered Foxy
-**Status: Designed**
-- Appears at the front office window.
-- The player must continuously shine the flashlight on him for several seconds.
-- If the required exposure is completed, he leaves.
-- If the player fails to drive him away in time, he kills the player.
-- AI affects appearance frequency.
-- Uses the shared front-window queue.
-
-### Toy Freddy
-**Status: Reserved**
-- Added to the planned roster.
-- Mechanics and AI behavior have not yet been specified.
-
-### Toy Bonnie
-**Status: Designed**
-- Crawls through the ventilation network.
-- The audio lure affects him less than it affects Withered Chica.
-- When he enters the office, the player has less time to equip the mask than with Withered Chica.
-- He is louder than Withered Chica.
-- His spoken phrases appear as subtitles.
-- Exact AI scaling and timing values are not specified.
-
-### Toy Chica
-**Status: Designed**
-- When the player closes the tablet, a cupcake may appear at one of the designated points.
-- The cupcake makes sounds to draw attention.
-- The player must click the cupcake to remove it.
-- If the player does not click it before the timer expires, Toy Chica kills the player.
-- AI affects the chance/frequency of triggering the encounter.
-
-### Mangle
-**Status: Designed**
-- When the player opens the tablet, Mangle may appear on one camera and obstruct its view.
-- Watching the camera occupied by Mangle for too long kills the player.
-- Closing the tablet or switching to another camera resets the kill timer.
-- AI affects appearance frequency and the kill timer.
-
-### Balloon Boy
-**Status: Designed**
-- Crawls through the ventilation network.
-- Ignores the audio lure.
-- If he enters the office while the player is wearing the mask, he retreats.
-- If the player is not wearing the mask, he disables the flashlight and laughs.
-- AI scaling and flashlight recovery conditions are not specified.
-
-### JJ
-**Status: Designed**
-- Appears at one of the office doors.
-- If that door is closed, she disappears.
-- If the door is open, she disables the flashlight.
-- AI scaling and flashlight recovery conditions are not specified.
-
-### Puppet (Marionette)
-**Status: Designed**
-- One camera shows the Puppet's box and a music-box charge meter.
-- The charge gradually depletes.
-- If it reaches zero, the Puppet kills the player.
-- A button on the same camera restores the charge to maximum.
-- AI level increases the depletion rate.
-
-### Shadow Freddy
-**Status: Designed**
-- After the tablet is closed, he may appear directly in front of the player.
-- The chance increases with each in-game hour, reaching 100%.
-- When he appears, office lighting is completely disabled.
-- The flashlight remains the only available light source.
-- The event can happen only once per night.
-- Higher AI increases the blackout duration.
-
-### Shadow Bonnie (RWQFSFASXC)
-**Status: Designed**
-- Appears in the office and gradually becomes visible.
-- If he becomes fully visible, he kills the player.
-- Shining the flashlight on him makes him disappear.
-- He cannot begin appearing while the flashlight is shining.
-- Higher AI makes him become visible faster.
-
-### Endo-02
-**Status: Designed**
-- Crawls through the ventilation network.
-- Responds to the audio lure with a guaranteed 100% chance.
-- Moves toward the sound source.
-- If it reaches the office, nothing can stop it and the player dies.
-- AI scaling is not specified.
-
----
-
-## FNaF 3
-
-### Springtrap
-**Status: Designed**
-- Follows a free route from a designated starting point toward the office.
-- A special lure button appears in the camera interface.
-- Activating the button creates a sound that attracts Springtrap.
-- He moves toward the sound source.
-- After reaching the associated location, he waits there for a while.
-- When the wait ends, he resumes moving toward the office.
-- He moves slowly.
-- If he reaches the office, the player dies; no defensive action can stop him at that point.
-- AI scaling, lure cooldown, and exact waiting duration are not specified.
-
-### Phantom Animatronics (one combined roster entry)
-**Status: Designed**
-- Any phantom may appear on a camera while the player is viewing the camera system.
-- Watching a phantom for too long triggers an attack that forcibly exits the camera interface.
-- Turning on the camera light and shining it on the phantom makes it disappear.
-- Phantom attacks cannot kill the player.
-- All FNaF 3 phantoms count as one combined animatronic entry, not separate entries.
-
-### Spring Bonnie
-**Status: Reserved**
-- Listed as a future roster entry.
-- Mechanics have not yet been specified.
-
----
-
-## FNaF 4
-
-### Nightmare Freddy
-**Status: Designed**
-- Freddles appear at locations around the office.
-- Shining the flashlight on Freddles makes them disappear.
-- Freddles scream.
-- If enough Freddles accumulate and a timer expires, Nightmare Freddy appears and kills the player.
-- Freddles are subordinate entities, not separate roster animatronics.
-
-### Nightmare Bonnie
-**Status: Designed**
-- A sound from the left or right side indicates his approach.
-- The player must shine the flashlight down the passage on the side where the sound was heard.
-- If the door in front of him is closed, he waits until it opens.
-- A closed door delays him; it does not make him leave.
-
-### Nightmare Chica
-**Status: Designed**
-- Moves along the window from left to right.
-- Around the middle of the window, she turns her head toward the player.
-- The player must equip the mask.
-- After the mask is equipped, she turns away and continues to the end of the window.
-
-### Nightmare Foxy
-**Status: Designed**
-- A timer appears.
-- When the timer expires, Nightmare Foxy appears in the window.
-- The player must equip the mask in time to avoid being killed.
-
-### Nightmare Fredbear
-**Status: Designed**
-- Slowly closes his jaw around the player's face.
-- The player must repeatedly turn their view back and forth.
-- Repeated view rotation makes his jaw open again.
-
-### Plushtrap
-**Status: Designed**
-- Appears behind the window and moves toward either the left or right side.
-- The player must shine the flashlight on the side he moves toward to make him leave.
-- If the door on that side is closed, he waits until it opens.
-
-### Nightmarionne
-**Status: Designed**
-- Appears near either the left or right door.
-- The player must avoid looking at it so that it leaves.
-- Looking at it for several seconds kills the player.
-
-### Nightmare
-**Status: Reserved**
-- Mechanics have not yet been specified.
-
-### Jack-O-Bonnie
-**Status: Reserved**
-- Mechanics have not yet been specified.
-
-### Jack-O-Chica
-**Status: Reserved**
-- Mechanics have not yet been specified.
-
-### Nightmare Mangle
-**Status: Reserved**
-- Mechanics have not yet been specified.
-
-### Nightmare Balloon Boy
-**Status: Reserved**
-- Mechanics have not yet been specified.
-
-### Fredbear
-**Status: Reserved**
-- Mechanics have not yet been specified.
-
----
-
-# 5. Implementation notes and unresolved values
-
-Many animatronic concepts are specified at the behavior level, but their exact numbers and edge cases remain open. Do not invent values during implementation. Confirm these with the project owner before finalizing behavior:
-
-- AI appearance probabilities and movement speeds where not explicitly defined.
-- Exact encounter timers and mask-response windows.
-- Exact flashlight exposure duration for Withered Foxy.
-- Exact time before Endo-01 disappears.
-- Withered Bonnie's failure consequence if the mask is not equipped.
-- Ventilation pathfinding, movement speed, lure radius/duration/cooldown, and lure resource cost.
-- Front-window queue ordering, priorities, request cancellation, and duplicate handling.
-- Exact power recovery/refill behavior, if any.
-- Exact office entry behavior for each animatronic.
-- Exact AI scaling for characters where it is marked unspecified.
-- Story Mode total round count, victory condition, night duration, payout timing, and final payout calculation.
-
-## Related design document
-
-The detailed animatronic backlog remains the source document for per-character implementation notes and open design questions:
-`docs/animatronic-implementation-backlog.md`.
-
-This consolidated reference is intended to make the project's mechanics easy to review in one place. When a mechanic changes, update this file and the detailed backlog together.
+## 14. Ключевые исходники
+
+Справочник основан на следующих файлах:
+
+- `NightManager.java` — цикл ночи, охранник, двери, камеры, фонарик, заряд, победа и поражение;
+- `AnimatronicEntity.java` — навигация, маршруты, отступление и поведение Foxy;
+- `Animatronic.java` — список текущих аниматроников, интервалы рулетки и ключи маршрутов;
+- `FnafData.java` — сохранение маршрутов, ИИ, камер и точки окна;
+- `FnafCommands.java` — административные команды;
+- `GuardPostBlock.java` — запуск ночи через пост;
+- `OfficeDoorBlock.java` — физика открытых и закрытых дверей;
+- `RouteWandItem.java` — редактирование маршрутов;
+- `PlayerActionTracker.java` — события и снимок действий охранника;
+- `FnaRClient.java` — клавиши, HUD маски и клиентская камера;
+- `ModRegistry.java` — регистрация блоков, предмета и сущностей.
