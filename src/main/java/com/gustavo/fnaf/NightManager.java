@@ -69,6 +69,7 @@ public final class NightManager {
 	private static int cameraIndex = 0;
 	private static final List<BlockPos> flashlightLights = new ArrayList<>();
 	private static int hourSeconds = 60;
+	private static int routeVisualizationTicks = 0;
 
 	private NightManager() {}
 
@@ -490,6 +491,7 @@ public final class NightManager {
 
 	/** Показывает отладочный маршрут только игроку, который держит жезл маршрутов. */
 	private static void tickRouteVisualization(MinecraftServer server) {
+		if (++routeVisualizationTicks % 5 != 0) return;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (!player.getMainHandItem().is(ModRegistry.ROUTE_WAND)
 					&& !player.getOffhandItem().is(ModRegistry.ROUTE_WAND)) continue;
