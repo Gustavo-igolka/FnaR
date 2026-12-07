@@ -11,6 +11,7 @@ import com.gustavo.fnaf.net.ActionPayload;
 import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
+import com.gustavo.fnaf.net.VentMapPayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -29,6 +30,7 @@ public class FnaR implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(GuardStatePayload.TYPE, GuardStatePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(MaskStatePayload.TYPE, MaskStatePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(CameraViewPayload.TYPE, CameraViewPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(VentMapPayload.TYPE, VentMapPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
 				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
