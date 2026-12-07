@@ -528,7 +528,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 - **Tablet interface:**
   - **S** opens/closes the tablet.
   - While it is open, **Q** selects ventilation and **E** selects cameras.
-  - The ventilation page displays the 5×3 top-down map. Configured cells are highlighted; occupied cells display a marker.
+  - The ventilation page displays the 5×3 top-down map. Configured cells are highlighted; occupied cells display the occupying animatronic's initial.
   - Animatronics are represented by icons showing their current grid cells.
 - **Network layout:**
   - The map is a grid of **5 columns × 3 rows** (15 cells total).
