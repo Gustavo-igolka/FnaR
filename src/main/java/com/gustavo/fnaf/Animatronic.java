@@ -16,12 +16,19 @@ public enum Animatronic {
 	public final int intervalTicks;
 	/** true — аниматроник должен отступать при закрытой двери; false — использует другую защитную механику. */
 	public final boolean doorBased;
+	/** Может ли этот конкретный аниматроник занимать дверной проём и блокировать других. */
+	public final boolean canBlockDoor;
 
 	Animatronic(String id, String title, int intervalTicks, boolean doorBased) {
+		this(id, title, intervalTicks, doorBased, false);
+	}
+
+	Animatronic(String id, String title, int intervalTicks, boolean doorBased, boolean canBlockDoor) {
 		this.id = id;
 		this.title = title;
 		this.intervalTicks = intervalTicks;
 		this.doorBased = doorBased;
+		this.canBlockDoor = canBlockDoor;
 	}
 
 	public static Animatronic byId(String s) {
