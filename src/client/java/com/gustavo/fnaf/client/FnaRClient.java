@@ -18,9 +18,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 public class FnaRClient implements ClientModInitializer {
-	/** Клавиши охранника: A левая дверь, D правая, W маска, S камеры, Z фонарик (номера = ActionPayload). */
+	/** Основные действия: A/D двери, W маска, Z фонарик. Планшет: S открыть, Q вентиляция, E камеры. */
 	private static final int[] KEYS = {
-			GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_Z
+			GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_Z
 	};
 
 	private static boolean guard = false;
@@ -30,6 +30,11 @@ public class FnaRClient implements ClientModInitializer {
 	private static final int[] CAMERA_KEYS = { GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT };
 	private static final boolean[] wasCameraKeyDown = new boolean[CAMERA_KEYS.length];
 	private static final boolean[] wasDown = new boolean[KEYS.length];
+	private static final int[] TABLET_KEYS = { GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_Q, GLFW.GLFW_KEY_E };
+	private static final int[] TABLET_ACTIONS = { 7, 8, 9 };
+	private static final boolean[] wasTabletKeyDown = new boolean[TABLET_KEYS.length];
+	private static boolean tabletOpen = false;
+	private static int tabletPage = 0;
 
 	@Override
 	public void onInitializeClient() {
@@ -49,7 +54,7 @@ public class FnaRClient implements ClientModInitializer {
 			if (!cameraView) restorePlayerCamera();
 		}));
 
-		HudRenderCallback.EVENT.register((gui, tickCounter) -> renderMask(gui));
+		HudRenderCallback.EVENT.register((gui, tickCounter) -> { renderMask(gui); renderTablet(gui); });
 		ClientTickEvents.END_CLIENT_TICK.register(FnaRClient::tick);
 	}
 
@@ -74,6 +79,7 @@ public class FnaRClient implements ClientModInitializer {
 		if (!guard || mc.player == null || mc.screen != null) {
 			java.util.Arrays.fill(wasDown, false);
 			java.util.Arrays.fill(wasCameraKeyDown, false);
+			java.util.Arrays.fill(wasTabletKeyDown, false);
 			return;
 		}
 		if (cameraView && mc.level != null && cameraEntityId >= 0) {
@@ -95,12 +101,64 @@ public class FnaRClient implements ClientModInitializer {
 			}
 			wasCameraKeyDown[i] = down;
 		}
+
+		for (int i = 0; i < TABLET_KEYS.length; i++) {
+			boolean down = InputConstants.isKeyDown(window, TABLET_KEYS[i]);
+			if (down && !wasTabletKeyDown[i]) {
+				if (i == 0) {
+					tabletOpen = !tabletOpen;
+					if (tabletOpen) tabletPage = 0;
+				} else if (tabletOpen) {
+					tabletPage = i == 1 ? 0 : 1;
+				}
+				ClientPlayNetworking.send(new ActionPayload(TABLET_ACTIONS[i]));
+			}
+			wasTabletKeyDown[i] = down;
+		}
+	}
+
+	/** Планшетный интерфейс: переключение между картой вентиляции и камерами. */
+	private static void renderTablet(GuiGraphics gui) {
+		if (!guard || !tabletOpen) return;
+		int w = gui.guiWidth();
+		int h = gui.guiHeight();
+		int panelW = Math.min(300, w - 24);
+		int panelH = Math.min(210, h - 24);
+		int x = (w - panelW) / 2;
+		int y = (h - panelH) / 2;
+		gui.fill(x, y, x + panelW, y + panelH, 0xE6101820);
+		gui.fill(x, y, x + panelW, y + 2, 0xFF55B9D7);
+		gui.drawString(Minecraft.getInstance().font, "ПЛАНШЕТ", x + 10, y + 8, 0xFFFFFFFF, false);
+		gui.drawString(Minecraft.getInstance().font, "Q — вентиляция", x + 10, y + 23, tabletPage == 0 ? 0xFF55DDAA : 0xFFAAAAAA, false);
+		gui.drawString(Minecraft.getInstance().font, "E — камеры", x + 150, y + 23, tabletPage == 1 ? 0xFF55DDAA : 0xFFAAAAAA, false);
+		if (tabletPage == 0) {
+			int cell = Math.min(42, (panelW - 28) / 5);
+			int gap = 3;
+			int total = cell * 5 + gap * 4;
+			int sx = x + (panelW - total) / 2;
+			int sy = y + 52;
+			for (int row = 0; row < 3; row++) {
+				for (int col = 0; col < 5; col++) {
+					int cx = sx + col * (cell + gap);
+					int cy = sy + row * (cell + gap);
+					gui.fill(cx, cy, cx + cell, cy + cell, 0xFF263B48);
+					gui.fill(cx, cy, cx + cell, cy + 1, 0xFF547080);
+					gui.drawCenteredString(Minecraft.getInstance().font, (col + 1) + ":" + (row + 1), cx + cell / 2, cy + cell / 2 - 4, 0xFFB8D7E5);
+				}
+			}
+			gui.drawCenteredString(Minecraft.getInstance().font, "Сеть вентиляции 5 × 3", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
+		} else {
+			gui.drawCenteredString(Minecraft.getInstance().font, "РЕЖИМ КАМЕР", x + panelW / 2, y + 95, 0xFF55DDAA);
+			gui.drawCenteredString(Minecraft.getInstance().font, "← / → — смена камеры", x + panelW / 2, y + 113, 0xFFFFFFFF);
+		}
 	}
 
 	private static void restorePlayerCamera() {
 		Minecraft mc = Minecraft.getInstance();
 		cameraView = false;
 		cameraEntityId = -1;
+		tabletOpen = false;
+		tabletPage = 0;
 		if (mc.player != null) mc.setCameraEntity(mc.player);
 	}
 }
