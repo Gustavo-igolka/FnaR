@@ -592,17 +592,20 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Debug movement-path visualization
 
-- **Status:** Planned
+- **Status:** Implemented (in-game testing required)
 - **Purpose:** Make animatronic movement easier to inspect while spectating and debugging.
 - **Expected behavior:**
-  1. The spectator takes/holds the movement debug wand.
+  1. The spectator holds the movement debug wand in either hand.
   2. The wand's selected animatronic is used as the visualization target.
-  3. The selected animatronic's current movement path is highlighted in the world.
-  4. The visualization updates when that animatronic's path changes.
+  3. Only the player holding the wand sees the selected animatronic's configured route highlighted in the world.
+  4. The visualization updates when route points are added or removed.
+  5. The visualization stops when the player is no longer holding the wand or has no selected animatronic.
 - **Implementation notes:**
-  - The visualization must correspond to the animatronic currently selected by the wand, not every animatronic.
-  - Show the current route/path used by movement logic; do not invent a route when no valid path exists.
-  - Exact highlight style, waypoint display, refresh behavior, and handling of an unavailable path are not yet specified.
+  - Implemented with server-sent particles addressed only to the player holding the wand; other players do not receive the visualization.
+  - Waypoints and the connections between consecutive points are displayed.
+  - The route is refreshed periodically to limit particle traffic.
+  - This currently visualizes the configured waypoint route, not a separately calculated navigation/pathfinding route.
+  - Confirm the visual appearance and performance in an in-game test before marking this feature Tested.
 
 ---
 
