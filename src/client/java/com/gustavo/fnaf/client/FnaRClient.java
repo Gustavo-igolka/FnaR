@@ -312,8 +312,8 @@ public class FnaRClient implements ClientModInitializer {
 		@Override
 		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 			if (keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_ESCAPE) {
-				setTabletOpen(false);
 				ClientPlayNetworking.send(new ActionPayload(7));
+				setTabletOpen(false);
 				return true;
 			}
 			if (keyCode == GLFW.GLFW_KEY_Q) {
@@ -335,8 +335,8 @@ public class FnaRClient implements ClientModInitializer {
 
 		@Override
 		public void onClose() {
-			setTabletOpen(false);
-			ClientPlayNetworking.send(new ActionPayload(7));
+			// Закрытие из кода (например, конец ночи) не должно отправлять серверное переключение.
+			tabletOpen = false;
 		}
 	}
 
