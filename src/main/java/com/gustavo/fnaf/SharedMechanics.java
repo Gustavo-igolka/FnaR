@@ -103,6 +103,42 @@ public final class SharedMechanics {
 		for (Queue<UUID> queue : ventQueues) queue.remove(entity);
 	}
 
+	public static boolean isWaitingForVentCell(UUID entity, int cell) {
+		return entity != null && cell >= 0 && cell < ventQueues.length && ventQueues[cell].contains(entity);
+	}
+
+	/**
+	 * Атомарно переносит резервацию из текущей ячейки в следующую.
+	 * Если следующая ячейка занята, сохраняет место в очереди и не освобождает текущую.
+	 */
+	public static boolean tryAdvanceVentCell(UUID entity, int currentCell, int nextCell) {
+		if (entity == null || currentCell < 0 || currentCell >= 15 || nextCell < 0 || nextCell >= 15) return false;
+		if (!entity.equals(ventOccupants[currentCell])) return false;
+
+		UUID nextOwner = ventOccupants[nextCell];
+		if (nextOwner != null && !nextOwner.equals(entity)) {
+			if (!ventQueues[nextCell].contains(entity)) ventQueues[nextCell].add(entity);
+			return false;
+		}
+		if (nextOwner == null && !ventQueues[nextCell].isEmpty()) {
+			if (!entity.equals(ventQueues[nextCell].peek())) {
+				if (!ventQueues[nextCell].contains(entity)) ventQueues[nextCell].add(entity);
+				return false;
+			}
+			ventQueues[nextCell].poll();
+		}
+
+		ventOccupants[nextCell] = entity;
+		ventOccupants[currentCell] = null;
+		ventCellsByEntity.put(entity, nextCell);
+		UUID waiting = ventQueues[currentCell].poll();
+		if (waiting != null) {
+			ventOccupants[currentCell] = waiting;
+			ventCellsByEntity.put(waiting, currentCell);
+		}
+		return true;
+	}
+
 	public static UUID getVentCellOccupant(int cell) {
 		return cell >= 0 && cell < ventOccupants.length ? ventOccupants[cell] : null;
 	}
