@@ -87,8 +87,8 @@ public class FnaRClient implements ClientModInitializer {
 	/** Q и E используются планшетом во время ночи, поэтому временно отключаем их vanilla-действия. */
 	private static void reserveTabletKeys() {
 		Minecraft mc = Minecraft.getInstance();
-		if (originalInventoryKey == null) originalInventoryKey = mc.options.keyInventory.getKey();
-		if (originalDropKey == null) originalDropKey = mc.options.keyDrop.getKey();
+		if (originalInventoryKey == null) originalInventoryKey = InputConstants.getKey(mc.options.keyInventory.saveString());
+		if (originalDropKey == null) originalDropKey = InputConstants.getKey(mc.options.keyDrop.saveString());
 		mc.options.keyInventory.setKey(InputConstants.UNKNOWN);
 		mc.options.keyDrop.setKey(InputConstants.UNKNOWN);
 		KeyMapping.resetMapping();
