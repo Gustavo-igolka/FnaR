@@ -20,6 +20,9 @@ public class FnafData extends SavedData {
 	public final List<CameraPoint> cameras = new ArrayList<>();
 	/** Точка появления аниматроников у переднего окна. */
 	public BlockPos windowSpawn;
+	/** Физические точки появления аниматроников из левого и правого выхода вентиляции. */
+	public BlockPos leftVentExit;
+	public BlockPos rightVentExit;
 
 	/** Сохранённая точка наблюдения: координаты и направление взгляда. */
 	public record CameraPoint(double x, double y, double z, float yaw, float pitch) {}
@@ -76,6 +79,8 @@ public class FnafData extends SavedData {
 		}
 		tag.put("cameras", cameraList);
 		if (windowSpawn != null) tag.putLong("windowSpawn", windowSpawn.asLong());
+		if (leftVentExit != null) tag.putLong("leftVentExit", leftVentExit.asLong());
+		if (rightVentExit != null) tag.putLong("rightVentExit", rightVentExit.asLong());
 		return tag;
 	}
 
@@ -97,6 +102,8 @@ public class FnafData extends SavedData {
 					c.getFloat("yaw"), c.getFloat("pitch")));
 		}
 		if (tag.contains("windowSpawn")) data.windowSpawn = BlockPos.of(tag.getLong("windowSpawn"));
+		if (tag.contains("leftVentExit")) data.leftVentExit = BlockPos.of(tag.getLong("leftVentExit"));
+		if (tag.contains("rightVentExit")) data.rightVentExit = BlockPos.of(tag.getLong("rightVentExit"));
 		return data;
 	}
 }
