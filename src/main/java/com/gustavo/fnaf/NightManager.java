@@ -240,6 +240,7 @@ public final class NightManager {
 			case 0 -> toggleDoor(true);
 			case 1 -> toggleDoor(false);
 			case 2 -> {
+				if (tabletOpen) break;
 				mask = !mask;
 				if (mask) disableCameras();
 				PlayerActionTracker.setMask(p.getUUID(), mask);
@@ -291,6 +292,7 @@ public final class NightManager {
 	}
 
 	private static void toggleTablet() {
+		if (!tabletOpen && mask) return;
 		if (tabletOpen) {
 			tabletOpen = false;
 			disableCameras();
