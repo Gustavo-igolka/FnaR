@@ -187,7 +187,12 @@ public class FnaRClient implements ClientModInitializer {
 					int cx = sx + col * (cell + gap);
 					int cy = sy + row * (cell + gap);
 					int index = row * 5 + col;
+					int dx = Math.abs((ventLureCell % 5) - col);
+					int dy = Math.abs((ventLureCell / 5) - row);
+					boolean inLureArea = ventLureCell >= 0 && dx <= 1 && dy <= 1;
 					int fill = (ventOccupiedMask & (1 << index)) != 0 ? 0xFF81513B
+							: index == ventLureCell ? 0xFFB58A32
+							: inLureArea ? 0xFF665A35
 							: (ventConfiguredMask & (1 << index)) != 0 ? 0xFF285667 : 0xFF263B48;
 					gui.fill(cx, cy, cx + cell, cy + cell, fill);
 					gui.fill(cx, cy, cx + cell, cy + 1, 0xFF547080);
@@ -196,7 +201,7 @@ public class FnaRClient implements ClientModInitializer {
 					gui.drawCenteredString(Minecraft.getInstance().font, cellLabel, cx + cell / 2, cy + cell / 2 - 4, 0xFFB8D7E5);
 				}
 			}
-			gui.drawCenteredString(Minecraft.getInstance().font, "Сеть 5 × 3 · синие — настроены · буквы — аниматроники", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
+			gui.drawCenteredString(Minecraft.getInstance().font, ventLureCell >= 0 ? "ЛКМ по клетке — перенести аудиоловушку" : "ЛКМ по клетке — установить аудиоловушку", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
 		} else {
 			gui.drawCenteredString(Minecraft.getInstance().font, "РЕЖИМ КАМЕР", x + panelW / 2, y + 95, 0xFF55DDAA);
 			gui.drawCenteredString(Minecraft.getInstance().font, "← / → — смена камеры", x + panelW / 2, y + 113, 0xFFFFFFFF);
