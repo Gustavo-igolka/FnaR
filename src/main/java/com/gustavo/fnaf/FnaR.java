@@ -12,6 +12,7 @@ import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
+import com.gustavo.fnaf.net.VentLurePlacePayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -27,12 +28,15 @@ public class FnaR implements ModInitializer {
 	public void onInitialize() {
 		ModRegistry.init();
 		PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(VentLurePlacePayload.TYPE, VentLurePlacePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(GuardStatePayload.TYPE, GuardStatePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(MaskStatePayload.TYPE, MaskStatePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(CameraViewPayload.TYPE, CameraViewPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(VentMapPayload.TYPE, VentMapPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
 				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
+		ServerPlayNetworking.registerGlobalReceiver(VentLurePlacePayload.TYPE,
+				(payload, ctx) -> NightManager.placeVentLure(ctx.player(), payload.cell()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> FnafCommands.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(NightManager::tick);
