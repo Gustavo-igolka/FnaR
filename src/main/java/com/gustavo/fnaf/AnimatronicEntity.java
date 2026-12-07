@@ -154,6 +154,10 @@ public class AnimatronicEntity extends PathfinderMob {
 		return SharedMechanics.requestWindow(getUUID());
 	}
 
+	public boolean isFrontWindowOccupant() {
+		return SharedMechanics.isWindowOccupant(getUUID());
+	}
+
 	public void releaseFrontWindow() {
 		SharedMechanics.releaseWindow(getUUID());
 	}
@@ -176,7 +180,7 @@ public class AnimatronicEntity extends PathfinderMob {
 	}
 
 	/** Проверяет, пересекает ли отрезок между двумя заданными точками закрытую дверь офиса. */
-	private boolean hasClosedDoorBetween(BlockPos start, BlockPos destination) {
+	private boolean hasDoorObstructionBetween(BlockPos start, BlockPos destination, boolean includeClosedDoor) {
 		double x1 = start.getX() + 0.5;
 		double y1 = start.getY() + 0.5;
 		double z1 = start.getZ() + 0.5;
@@ -201,8 +205,8 @@ public class AnimatronicEntity extends PathfinderMob {
 			if (!(state.getBlock() instanceof OfficeDoorBlock door)) continue;
 			SharedMechanics.DoorSide side = door.isLeft()
 					? SharedMechanics.DoorSide.LEFT : SharedMechanics.DoorSide.RIGHT;
-			boolean obstructed = !state.getValue(OfficeDoorBlock.OPEN)
-					|| SharedMechanics.isDoorBlocked(side, getUUID());
+			boolean obstructed = SharedMechanics.isDoorBlocked(side, getUUID())
+					|| (includeClosedDoor && !state.getValue(OfficeDoorBlock.OPEN));
 			if (!obstructed) continue;
 
 			double px = pos.getX() + 0.5 - x1;
@@ -275,9 +279,15 @@ public class AnimatronicEntity extends PathfinderMob {
 		// Если дверь закрыли уже во время движения, не оставляем аниматроника у неё.
 		// Проверяем именно последний отрезок: от последней точки маршрута до охранника.
 		// Проверка выполняется и во время движения, чтобы закрытие двери не позволило обойти её.
+		if (officeTarget != null && index >= route.size() - 1 && target.equals(officeTarget)
+				&& hasDoorObstructionBetween(route.get(route.size() - 1), officeTarget, false)) {
+			// Дверной проём занят другим аниматроником: любой другой должен подождать.
+			getNavigation().stop();
+			return;
+		}
 		if (kind.doorBased && officeTarget != null && index >= route.size() - 1
 				&& target.equals(officeTarget)
-				&& hasClosedDoorBetween(route.get(route.size() - 1), officeTarget)) {
+				&& hasDoorObstructionBetween(route.get(route.size() - 1), officeTarget, true)) {
 			retreatToStart();
 			return;
 		}
@@ -296,7 +306,7 @@ public class AnimatronicEntity extends PathfinderMob {
 			}
 			if (index >= route.size() - 1 && officeTarget != null && !target.equals(officeTarget)) {
 				// Последняя точка маршрута достигнута: теперь идём к позиции охранника.
-				if (kind.doorBased && hasClosedDoorBetween(route.get(route.size() - 1), officeTarget)) {
+				if (kind.doorBased && hasDoorObstructionBetween(route.get(route.size() - 1), officeTarget, true)) {
 					retreatToStart();
 					return;
 				}
