@@ -45,7 +45,6 @@ public class FnaRClient implements ClientModInitializer {
 	private static int ventOccupiedMask = 0;
 	private static String ventOccupantIcons = "---------------";
 	private static int ventLureCell = -1;
-	private static boolean wasMouseDown = false;
 	private static InputConstants.Key originalInventoryKey;
 	private static InputConstants.Key originalDropKey;
 
@@ -104,7 +103,6 @@ public class FnaRClient implements ClientModInitializer {
 		Minecraft mc = Minecraft.getInstance();
 		if (open) mc.setScreen(new TabletScreen());
 		else if (mc.screen instanceof TabletScreen) mc.setScreen(null);
-		wasMouseDown = false;
 	}
 
 	private static void restoreTabletKeys() {
@@ -142,7 +140,6 @@ public class FnaRClient implements ClientModInitializer {
 			java.util.Arrays.fill(wasDown, false);
 			java.util.Arrays.fill(wasCameraKeyDown, false);
 			java.util.Arrays.fill(wasTabletKeyDown, false);
-			wasMouseDown = false;
 			return;
 		}
 		if (cameraView && mc.level != null && cameraEntityId >= 0) {
@@ -150,15 +147,6 @@ public class FnaRClient implements ClientModInitializer {
 			if (camera != null && mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
 		}
 		long window = mc.getWindow().getWindow();
-		boolean mouseDown = mc.mouseHandler.isLeftPressed();
-		if (tabletOpen && tabletPage == 0 && mouseDown && !wasMouseDown) {
-			int selectedCell = getVentCellAtMouse(mc);
-			if (selectedCell >= 0) {
-				ClientPlayNetworking.send(new VentLurePlacePayload(selectedCell));
-				ventLureCell = selectedCell;
-			}
-		}
-		wasMouseDown = mouseDown;
 		for (int i = 0; i < KEYS.length; i++) {
 			boolean down = InputConstants.isKeyDown(window, KEYS[i]);
 			if (down && !wasDown[i]) {
