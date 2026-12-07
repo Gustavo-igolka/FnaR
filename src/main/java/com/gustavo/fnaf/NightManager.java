@@ -106,6 +106,7 @@ public final class NightManager {
 		timers.clear();
 		level = null;
 		PlayerActionTracker.reset();
+		SharedMechanics.reset();
 	}
 
 	// ---------- старт и стоп ----------
@@ -197,6 +198,7 @@ public final class NightManager {
 		guard = null;
 		running = false;
 		PlayerActionTracker.reset();
+		SharedMechanics.reset();
 	}
 
 	public static void onDisconnect(ServerPlayer p) {
@@ -557,6 +559,7 @@ public final class NightManager {
 	public static void tick(MinecraftServer server) {
 		tickRouteVisualization(server);
 		if (!running || level == null) return;
+		SharedMechanics.tick();
 		FnafData data = FnafData.get(server);
 
 		if (guard != null) {
@@ -597,7 +600,8 @@ public final class NightManager {
 		// скример: аниматроник дошёл до офиса, а дверь была открыта
 		if (guard != null) {
 			for (AnimatronicEntity e : entities.values()) {
-				if (e.isAlive() && e.isAtOffice() && e.distanceToSqr(guard) < 36.0) {
+				if (e.isAlive() && e.isAtOffice() && e.distanceToSqr(guard) < 36.0
+						&& !SharedMechanics.isGuardProtected()) {
 					scare(e);
 					return;
 				}
