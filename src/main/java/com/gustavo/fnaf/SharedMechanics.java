@@ -1,0 +1,173 @@
+package com.gustavo.fnaf;
+
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Queue;
+import java.util.UUID;
+
+/**
+ * Общие блокировки и таймеры, используемые разными аниматрониками.
+ * Перемещение и конкретные реакции остаются ответственностью самих аниматроников.
+ */
+public final class SharedMechanics {
+	public enum DoorSide { LEFT, RIGHT }
+
+	private static UUID windowOccupant;
+	private static final Queue<UUID> windowQueue = new ArrayDeque<>();
+
+	private static final UUID[] ventOccupants = new UUID[15];
+	private static final Map<UUID, Integer> ventCellsByEntity = new HashMap<>();
+	@SuppressWarnings("unchecked")
+	private static final Queue<UUID>[] ventQueues = new Queue[15];
+
+	private static final Map<DoorSide, UUID> doorBlockers = new EnumMap<>(DoorSide.class);
+	private static int guardProtectionTicks;
+
+	static {
+		for (int i = 0; i < ventQueues.length; i++) ventQueues[i] = new ArrayDeque<>();
+	}
+
+	private SharedMechanics() {}
+
+	// ---------- переднее окно: один общий слот и FIFO-очередь ----------
+
+	/** true, если аниматроник уже занял окно или получил свободный слот. */
+	public static boolean requestWindow(UUID entity) {
+		if (entity == null) return false;
+		if (entity.equals(windowOccupant)) return true;
+		if (windowOccupant == null && windowQueue.isEmpty()) {
+			windowOccupant = entity;
+			return true;
+		}
+		if (!windowQueue.contains(entity)) windowQueue.add(entity);
+		return false;
+	}
+
+	public static void releaseWindow(UUID entity) {
+		if (entity == null) return;
+		windowQueue.remove(entity);
+		if (entity.equals(windowOccupant)) {
+			windowOccupant = windowQueue.poll();
+		}
+	}
+
+	public static boolean isWindowOccupant(UUID entity) {
+		return entity != null && entity.equals(windowOccupant);
+	}
+
+	public static UUID getWindowOccupant() {
+		return windowOccupant;
+	}
+
+	// ---------- вентиляция: 15 ячеек, один аниматроник на ячейку ----------
+
+	public static int ventCellIndex(int column, int row) {
+		if (column < 0 || column >= 5 || row < 0 || row >= 3) return -1;
+		return row * 5 + column;
+	}
+
+	/**
+	 * Запрашивает ячейку. При занятости ставит аниматроника в FIFO-очередь.
+	 * Перед переходом в следующую ячейку владелец должен освободить текущую.
+	 */
+	public static boolean requestVentCell(UUID entity, int cell) {
+		if (entity == null || cell < 0 || cell >= ventOccupants.length) return false;
+		if (entity.equals(ventOccupants[cell])) return true;
+		Integer current = ventCellsByEntity.get(entity);
+		if (current != null && current != cell) return false;
+		if (ventOccupants[cell] == null && ventQueues[cell].isEmpty()) {
+			ventOccupants[cell] = entity;
+			ventCellsByEntity.put(entity, cell);
+			return true;
+		}
+		if (!ventQueues[cell].contains(entity)) ventQueues[cell].add(entity);
+		return false;
+	}
+
+	public static void releaseVentCell(UUID entity, int cell) {
+		if (entity == null || cell < 0 || cell >= ventOccupants.length) return;
+		ventQueues[cell].remove(entity);
+		if (entity.equals(ventOccupants[cell])) {
+			ventCellsByEntity.remove(entity);
+			UUID next = ventQueues[cell].poll();
+			ventOccupants[cell] = next;
+			if (next != null) ventCellsByEntity.put(next, cell);
+		}
+	}
+
+	public static void cancelVentWait(UUID entity) {
+		if (entity == null) return;
+		for (Queue<UUID> queue : ventQueues) queue.remove(entity);
+	}
+
+	public static UUID getVentCellOccupant(int cell) {
+		return cell >= 0 && cell < ventOccupants.length ? ventOccupants[cell] : null;
+	}
+
+	public static int getVentCell(UUID entity) {
+		return entity == null ? -1 : ventCellsByEntity.getOrDefault(entity, -1);
+	}
+
+	// ---------- выборочная блокировка дверных проёмов ----------
+
+	/** Только аниматроники с canBlock=true могут занимать дверной проём. */
+	public static boolean tryBlockDoor(UUID entity, DoorSide side, boolean canBlock) {
+		if (!canBlock || entity == null || side == null) return false;
+		UUID owner = doorBlockers.get(side);
+		if (owner != null && !owner.equals(entity)) return false;
+		doorBlockers.put(side, entity);
+		return true;
+	}
+
+	public static boolean isDoorBlocked(DoorSide side, UUID exceptEntity) {
+		UUID owner = doorBlockers.get(side);
+		return owner != null && !owner.equals(exceptEntity);
+	}
+
+	public static void releaseDoor(UUID entity) {
+		if (entity == null) return;
+		doorBlockers.values().removeIf(entity::equals);
+	}
+
+	// ---------- короткая защита охранника после опасной атаки ----------
+
+	public static void beginGuardProtection() {
+		guardProtectionTicks = 60;
+	}
+
+	public static boolean isGuardProtected() {
+		return guardProtectionTicks > 0;
+	}
+
+	public static int getGuardProtectionTicks() {
+		return guardProtectionTicks;
+	}
+
+	public static void tick() {
+		if (guardProtectionTicks > 0) guardProtectionTicks--;
+	}
+
+	/** Освобождает все общие резервации при завершении ночи. */
+	public static void reset() {
+		windowOccupant = null;
+		windowQueue.clear();
+		Arrays.fill(ventOccupants, null);
+		ventCellsByEntity.clear();
+		for (Queue<UUID> queue : ventQueues) queue.clear();
+		doorBlockers.clear();
+		guardProtectionTicks = 0;
+	}
+
+	/** Удаляет все резервации конкретного аниматроника при его исчезновении. */
+	public static void releaseAll(UUID entity) {
+		if (entity == null) return;
+		releaseWindow(entity);
+		Integer cell = ventCellsByEntity.get(entity);
+		if (cell != null) releaseVentCell(entity, cell);
+		cancelVentWait(entity);
+		releaseDoor(entity);
+	}
+}
