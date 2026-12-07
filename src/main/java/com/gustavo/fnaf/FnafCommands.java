@@ -40,6 +40,14 @@ public final class FnafCommands {
 						.then(Commands.literal("set").executes(c -> setWindow(c.getSource())))
 						.then(Commands.literal("clear").executes(c -> clearWindow(c.getSource())))
 						.then(Commands.literal("info").executes(c -> windowInfo(c.getSource()))))
+				.then(Commands.literal("vent")
+						.then(Commands.literal("left")
+								.then(Commands.literal("set").executes(c -> setVentExit(c.getSource(), true)))
+								.then(Commands.literal("clear").executes(c -> clearVentExit(c.getSource(), true))))
+						.then(Commands.literal("right")
+								.then(Commands.literal("set").executes(c -> setVentExit(c.getSource(), false)))
+								.then(Commands.literal("clear").executes(c -> clearVentExit(c.getSource(), false))))
+						.then(Commands.literal("info").executes(c -> ventExitInfo(c.getSource()))))
 				.then(Commands.literal("hour")
 						.then(Commands.argument("seconds", IntegerArgumentType.integer(5, 600))
 								.executes(c -> {
@@ -92,6 +100,43 @@ public final class FnafCommands {
 		}
 		src.sendSuccess(() -> Component.literal("Точка переднего окна: "
 				+ point.getX() + " " + point.getY() + " " + point.getZ()), false);
+		return 1;
+	}
+
+
+	private static int setVentExit(CommandSourceStack src, boolean left) throws CommandSyntaxException {
+		ServerPlayer p = src.getPlayerOrException();
+		BlockPos pos = p.blockPosition().immutable();
+		if (!p.level().isEmptyBlock(pos)) {
+			src.sendFailure(Component.literal("Выход вентиляции должен находиться в пустом блоке. Встань в блок воздуха и повтори команду."));
+			return 0;
+		}
+		FnafData data = FnafData.get(src.getServer());
+		if (left) data.leftVentExit = pos;
+		else data.rightVentExit = pos;
+		data.setDirty();
+		src.sendSuccess(() -> Component.literal((left ? "Левый" : "Правый") + " выход вентиляции установлен: "
+				+ pos.getX() + " " + pos.getY() + " " + pos.getZ()), true);
+		return 1;
+	}
+
+	private static int clearVentExit(CommandSourceStack src, boolean left) {
+		FnafData data = FnafData.get(src.getServer());
+		BlockPos old = left ? data.leftVentExit : data.rightVentExit;
+		if (left) data.leftVentExit = null;
+		else data.rightVentExit = null;
+		data.setDirty();
+		src.sendSuccess(() -> Component.literal(old == null
+				? "Этот выход вентиляции не был задан."
+				: (left ? "Левый" : "Правый") + " выход вентиляции удалён."), true);
+		return old == null ? 0 : 1;
+	}
+
+	private static int ventExitInfo(CommandSourceStack src) {
+		FnafData data = FnafData.get(src.getServer());
+		String left = data.leftVentExit == null ? "не задан" : data.leftVentExit.getX() + " " + data.leftVentExit.getY() + " " + data.leftVentExit.getZ();
+		String right = data.rightVentExit == null ? "не задан" : data.rightVentExit.getX() + " " + data.rightVentExit.getY() + " " + data.rightVentExit.getZ();
+		src.sendSuccess(() -> Component.literal("Левый выход: " + left + " | Правый выход: " + right), false);
 		return 1;
 	}
 
