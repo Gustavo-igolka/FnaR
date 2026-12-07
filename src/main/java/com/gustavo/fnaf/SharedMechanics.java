@@ -25,6 +25,7 @@ public final class SharedMechanics {
 
 	private static final Map<DoorSide, UUID> doorBlockers = new EnumMap<>(DoorSide.class);
 	private static int guardProtectionTicks;
+	private static int activeVentLureCell = -1;
 
 	static {
 		for (int i = 0; i < ventQueues.length; i++) ventQueues[i] = new ArrayDeque<>();
