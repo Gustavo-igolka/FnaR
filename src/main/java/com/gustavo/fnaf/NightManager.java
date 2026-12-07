@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
+import com.gustavo.fnaf.net.VentMapPayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -298,6 +299,7 @@ public final class NightManager {
 			tabletOpen = true;
 			tabletPage = 0;
 			PlayerActionTracker.setTabletOpen(guard.getUUID(), true);
+			sendVentMap();
 		}
 	}
 
@@ -305,6 +307,19 @@ public final class NightManager {
 		if (!tabletOpen) return;
 		tabletPage = 0;
 		disableCameras();
+		sendVentMap();
+	}
+
+	private static void sendVentMap() {
+		if (guard == null || !tabletOpen || level == null) return;
+		FnafData data = FnafData.get(level.getServer());
+		int configured = 0;
+		int occupied = 0;
+		for (int cell = 0; cell < 15; cell++) {
+			if (data.ventPoints.containsKey(cell)) configured |= (1 << cell);
+			if (SharedMechanics.getVentCellOccupant(cell) != null) occupied |= (1 << cell);
+		}
+		ServerPlayNetworking.send(guard, new VentMapPayload(configured, occupied));
 	}
 
 	private static void showCamerasPage() {
@@ -570,7 +585,10 @@ public final class NightManager {
 			nightTicks++;
 			lockGuard();
 			tickPower();
-			if (nightTicks % 5 == 0) showStatus();
+			if (nightTicks % 5 == 0) {
+				showStatus();
+				if (tabletOpen && tabletPage == 0) sendVentMap();
+			}
 			if (nightTicks % 4 == 0) tickFlashlight();
 			if (nightTicks >= 6 * hourSeconds * 20) {
 				win();
