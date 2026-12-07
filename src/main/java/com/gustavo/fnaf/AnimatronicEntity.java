@@ -123,8 +123,10 @@ public class AnimatronicEntity extends PathfinderMob {
 		if (!(level() instanceof ServerLevel serverLevel) || ventPath.isEmpty()) return;
 		int currentCell = ventPath.get(ventPathIndex);
 		if (SharedMechanics.getVentCell(getUUID()) != currentCell) {
-			// Входная ячейка занята: ждём, пока очередь передаст нам резервацию.
-			return;
+			// Для входной ячейки ожидаем свою очередь; переходы между ячейками обрабатываются ниже.
+			if (!SharedMechanics.isWaitingForVentCell(getUUID(), currentCell)
+					|| !SharedMechanics.requestVentCell(getUUID(), currentCell)) return;
+			navigateVent();
 		}
 		if (target == null) return;
 		double distance = distanceToSqr(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5);
