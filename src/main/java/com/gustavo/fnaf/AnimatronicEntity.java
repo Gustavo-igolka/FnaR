@@ -149,13 +149,10 @@ public class AnimatronicEntity extends PathfinderMob {
 		if (tickCount % 10 == 0 && getNavigation().isDone()) navigateVent();
 	}
 
-	/** Возвращает расстояние до активной аудиоприманки в ячейках или -1, если приманки нет. */
-	public int getVentAudioLureDistance() {
-		int lureCell = SharedMechanics.getActiveVentLureCell();
+	/** Сила звука аудиоловушки в текущей клетке: 2 — центр, 1 — край области 3×3, 0 — вне неё. */
+	public int getVentAudioLureStrength() {
 		int ownCell = SharedMechanics.getVentCell(getUUID());
-		if (lureCell < 0 || ownCell < 0) return -1;
-		return Math.abs(VentNetwork.column(lureCell) - VentNetwork.column(ownCell))
-				+ Math.abs(VentNetwork.row(lureCell) - VentNetwork.row(ownCell));
+		return ownCell < 0 ? 0 : SharedMechanics.getVentLureStrength(ownCell);
 	}
 
 	/** Запрос на общее переднее окно. Пока слот занят, аниматроник остаётся в очереди. */
