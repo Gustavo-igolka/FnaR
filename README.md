@@ -1,9 +1,19 @@
-# FnaR
+# FNaR
 
-## Setup
+Minecraft-мод на Fabric с прототипом ночной охраны в пиццерии: пост охранника, офисные двери, маска, планшет с камерами и вентиляцией, фонарик, общий заряд и аниматроники FNaF 1.
 
-For setup instructions, please see the [Fabric Documentation page](https://docs.fabricmc.net/develop/getting-started/creating-a-project#setting-up) related to the IDE that you are using.
+## Документация
 
-## License
+- [Справочник реализованных механик](docs/mechanics-reference.md) — фактическое поведение текущей реализации.
+- [План реализации аниматроников](docs/animatronic-implementation-backlog.md) — только оставшиеся концепты и незавершённые подключения.
+- [Дизайн сюжетного режима](docs/story-mode-design.md) — концепция режимов и игровой экономики; эти функции пока не реализованы.
 
-This template is available under the CC0 license. Feel free to learn from it and incorporate it in your own projects.
+Документы сверяются с исходным кодом ветки `feature/guard-equipment`. Концепты не следует считать реализованными функциями.
+
+## Сборка
+
+Проект использует Gradle и Fabric Loom. Для сборки запусти:
+
+```bash
+./gradlew build
+```
