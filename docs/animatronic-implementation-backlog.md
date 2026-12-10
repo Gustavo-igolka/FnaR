@@ -1,6 +1,6 @@
 # Animatronic & Mechanics Implementation Backlog
 
-This document tracks animatronics and shared gameplay mechanics planned for FnaR. Entries here are design specifications, not implemented features, unless their status explicitly says otherwise.
+This document tracks only remaining animatronic concepts and unfinished integrations. Implemented encounters and completed shared mechanics are documented in `mechanics-reference.md` and are intentionally omitted here.
 
 ## Franchise scope
 
@@ -16,43 +16,6 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 ---
 
 ## Animatronics
-
-### Golden Freddy
-
-- **First appearance:** Five Nights at Freddy's (2014)
-- **Categories:** Mask-based, Office
-- **Status:** Implemented (in-game testing required)
-- **AI difficulty affects:** Appearance frequency.
-- **Mechanics:**
-  1. Every time the player closes the tablet, roll a chance of AI / 40.
-  2. On success, Golden Freddy appears in the office.
-  3. The player has 3 seconds to react.
-  4. Equipping the mask makes Golden Freddy disappear immediately.
-  5. Opening the tablet while Golden Freddy is present or allowing the 3-second timer to expire kills the player immediately.
-  6. AI 0 disables the encounter.
-- **Implementation notes:**
-  - Golden Freddy is encounter-based and does not require a movement route.
-  - The encounter is removed immediately by the mask; it is lethal if the tablet is opened or the timer expires.
-  - Uses the office position in front of the guard.
-
-### Endo-01
-
-- **First appearance:** Five Nights at Freddy's (2014)
-- **Categories:** Office, Flashlight, Front Window
-- **Status:** Implemented (in-game testing required)
-- **AI difficulty affects:** Appearance frequency.
-- **Mechanics:**
-  1. Every 10 seconds, roll a chance of AI / 30.
-  2. On success, Endo-01 requests the shared front-window slot. If the window is occupied, he waits in the FIFO queue instead of cancelling the appearance.
-  3. When the slot becomes available, Endo-01 appears with his head lowered.
-  4. After 2 seconds, he raises his head toward the player and remains for 5 seconds.
-  5. If the flashlight is aimed at the front window while his head is raised, he kills the player immediately.
-  6. If not illuminated, he leaves after the 5-second raised-head phase.
-  7. AI 0 disables the encounter.
-- **Implementation notes:**
-  - Waiting in the front-window queue does not consume the 2+5 second encounter timer.
-  - The flashlight target must resolve to the front window; simply having the flashlight enabled while aimed elsewhere is safe.
-  - Uses the configured `/fnaf window set` spawn point.
 
 ### Withered Foxy
 
@@ -497,7 +460,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Front-window queue
 
-- **Status:** Shared FIFO reservation implemented; integration with individual window animatronics and in-game testing pending
+- **Status:** Shared FIFO reservation is implemented and used by Endo-01. Integration with future window animatronics and in-game testing remain pending.
 - **Rule:** Only one animatronic may occupy the front office window at a time.
 - **Expected behavior:**
   1. An animatronic requests permission to appear at the window.
@@ -513,7 +476,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Point-and-click threats
 
-- **Status:** Deferred to Toy Chica's individual implementation (not a shared mechanic)
+- **Status:** Deferred to Toy Chica's individual implementation; no reusable shared point-and-click threat system is planned.
 - **Purpose:** Toy Chica-specific cupcake interaction; this is not a general-purpose shared threat system.
 - **Expected behavior:**
   1. A threat event can spawn an interactable object at one of the configured points.
@@ -528,7 +491,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Virtual ventilation network and individual exit behavior
 
-- **Status:** Virtual 5×3 grid, fixed start at 1-3, two shortest-path routes, FIFO cell occupancy, tablet display, and configurable physical exit spawn points implemented; individual character behavior at the exits and in-game testing pending
+- **Status:** Shared infrastructure implemented; no current roster character uses it yet. Individual character hookup and behavior at the exits remain planned.
 - **Purpose:** A separate virtual movement route for animatronics whose individual mechanics use ventilation.
 - **Tablet interface:**
   - **S** opens/closes the tablet.
@@ -558,24 +521,9 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - `hasReachedVentExit()`, `getVentExitCell()`, `isAtLeftVentExit()`, and `isAtRightVentExit()` expose the reached logical exit. `NightManager` moves the entity to the configured world block and `AnimatronicEntity.materializeAtVentExit()` makes it visible in the crawling pose. Individual behavior at that position remains unimplemented.
   - `isAtOffice()` remains reserved for the ordinary physical office route and returns false while the entity is in ventilation.
 
-### Ventilation passage queue
-
-- **Status:** FIFO cell occupancy and waiting implemented; in-game testing and character hookup pending
-- **Purpose:** Prevent multiple animatronics from occupying or passing through the same narrow ventilation passage at the same time.
-- **Expected behavior:**
-  1. An animatronic attempts to enter or pass through a ventilation passage.
-  2. If the passage is occupied by another animatronic, the incoming animatronic waits.
-  3. Once the occupying animatronic leaves the passage, the next waiting animatronic may proceed.
-- **Scope:** Shared by animatronics that travel through the ventilation network.
-- **Implementation notes:**
-  - Each grid cell has one owner and a FIFO waiting queue.
-  - A waiting entity retains its current cell while waiting for the next one, preventing it from being overtaken or overlapping another occupant.
-  - Entity removal cancels queued requests and releases its current cell.
-  - Queue advancement is server-side; the tablet receives the current occupancy mask.
-
 ### Selective door-opening obstruction
 
-- **Status:** Shared blocking API and path obstruction check implemented; per-character assignment and in-game testing pending
+- **Status:** Shared API exists; assigning this behavior to selected animatronics and testing their individual door behavior remain planned.
 - **Purpose:** Allow selected animatronics to occupy or block a doorway, preventing other animatronics from using that door while it is blocked.
 - **Expected behavior:**
   1. An animatronic with a door-blocking behavior occupies or blocks a designated door.
@@ -590,7 +538,7 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
 
 ### Guard protection interval after an attack
 
-- **Status:** 60-tick protection timer and lethal office-check guard implemented; attack trigger hookup and in-game testing pending
+- **Status:** Shared 60-tick protection timer and lethal-check guard exist; connecting the timer to specific non-lethal encounters remains planned.
 - **Purpose:** Give the guard a short recovery interval after a dangerous encounter so separate threats do not hit back-to-back with no reaction window.
 - **Expected behavior:**
   1. When a qualifying dangerous encounter/attack is resolved, a temporary protection interval begins.
@@ -604,57 +552,3 @@ The planned source pool is the official Five Nights at Freddy's game series, sta
   - The timer does not pause or freeze animatronic movement.
   - The specific non-lethal encounter events that call `beginGuardProtection()` will be connected as individual attack mechanics are implemented.
 
-### Debug movement-path visualization
-
-- **Status:** Implemented (in-game testing required)
-- **Purpose:** Make animatronic movement easier to inspect while spectating and debugging.
-- **Expected behavior:**
-  1. The spectator holds the movement debug wand in either hand.
-  2. The wand's selected animatronic is used as the visualization target.
-  3. Only the player holding the wand sees the selected animatronic's configured route highlighted in the world.
-  4. The visualization updates when route points are added or removed.
-  5. The visualization stops when the player is no longer holding the wand or has no selected animatronic.
-- **Implementation notes:**
-  - Implemented with server-sent particles addressed only to the player holding the wand; other players do not receive the visualization.
-  - Waypoints and the connections between consecutive points are displayed.
-  - The route is refreshed periodically to limit particle traffic.
-  - This currently visualizes the configured waypoint route, not a separately calculated navigation/pathfinding route.
-  - Confirm the visual appearance and performance in an in-game test before marking this feature Tested.
-
----
-
-- Nightmare Freddy's Freddle spawn locations, accumulation threshold, timer duration, and AI scaling.
-- Nightmare Bonnie's exact audio cue, timing, and AI scaling.
-- Nightmare Chica's window traversal speed, mask-response time, and AI scaling.
-- Nightmare Foxy's countdown duration, mask-response window, and AI scaling.
-- Nightmare Fredbear's required view-rotation pattern, jaw recovery amount, failure condition, and AI scaling.
-- Plushtrap's exact movement route, timing, and AI scaling.
-- Nightmarionne's gaze detection rules, lethal time threshold, departure behavior, and AI scaling.
-
-## Design decisions still open
-
-- Golden Freddy's exact appearance chance for each AI level.
-- Endo-01's exact appearance chance for each AI level.
-- Endo-01's exact time before automatic disappearance.
-- Withered Foxy's exact required flashlight exposure duration.
-- Withered Foxy's exact failure timeout before he attacks.
-- Withered Bonnie's exact encounter duration.
-- Withered Bonnie's exact consequence for failing to equip the mask.
-- Toy Chica's exact appearance chance for each AI level.
-- Toy Chica's exact response timer before the lethal consequence.
-- Toy Chica's cupcake spawn-point count and exact locations.
-- Toy Chica's cupcake audio behavior (continuous or intermittent, volume/range).
-- Point-and-click input handling and whether clicking is done directly on a world object or through a designated interaction.
-- Front-window queue ordering and whether any animatronic can have priority.
-- Whether window requests should expire or be cancelled when their requesting animatronic is no longer eligible to appear.
-- Ventilation movement speed and route-selection/pathfinding rules.
-- Which animatronics are attracted to, repelled by, or unaffected by the audio lure.
-- Withered Chica's exact audio-lure response and office mask-response timer.
-- Toy Bonnie's exact audio-lure effectiveness, office mask-response timer, voice lines, and subtitle presentation.
-- Shadow Bonnie's exact appearance conditions, manifestation duration by AI level, lethal visibility threshold, and flashlight targeting/illumination requirements.
-- Mangle's exact appearance probabilities by AI level and kill-timer durations by AI level.
-- Balloon Boy's AI scaling and the duration/conditions for restoring flashlight use after his encounter.
-- JJ's AI scaling, appearance conditions, and the duration/conditions for restoring flashlight use after her encounter.
-- The Puppet's maximum music-box charge duration and depletion rate for each AI level.
-- Endo-02's AI scaling, ventilation movement speed, and exact audio-lure response behavior.
-- What happens when an animatronic reaches an office ventilation opening, including how long it remains there and what player response is required.
