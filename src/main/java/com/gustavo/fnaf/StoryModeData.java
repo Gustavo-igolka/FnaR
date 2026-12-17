@@ -219,6 +219,7 @@ public final class StoryModeData extends SavedData {
 		localCoins = 0;
 		lives = 3;
 		activeAnimatronics.clear();
+		seenAnimatronics.clear();
 		currentCandidates.clear();
 		currentSelection.clear();
 	}
