@@ -70,6 +70,7 @@ public final class NightManager {
 	/** 0 — вентиляция, 1 — камеры. */
 	private static int tabletPage = 0;
 	private static boolean flashlight = false;
+	private static boolean quarantineLocked = false;
 	private static double power = 100.0;
 	private static int nightTicks = 0;
 	private static ArmorStand cameraAnchor;
@@ -159,6 +160,7 @@ public final class NightManager {
 		tabletOpen = false;
 		tabletPage = 0;
 		flashlight = false;
+		quarantineLocked = false;
 		StoryModeData storyUpgrades = allowedAnimatronicIds == null ? null : StoryModeData.get(lvl.getServer());
 		power = storyUpgrades != null && storyUpgrades.ownsStoryUpgrade("generator_1") ? 125.0
 				: storyUpgrades != null && storyUpgrades.ownsStoryUpgrade("generator") ? 110.0 : 100.0;
@@ -234,6 +236,7 @@ public final class NightManager {
 		guard = null;
 		running = false;
 		storyRoster = null;
+		quarantineLocked = false;
 		PlayerActionTracker.reset();
 		SharedMechanics.reset();
 	}
@@ -303,7 +306,8 @@ public final class NightManager {
 		ServerPlayNetworking.send(p, new MaskStatePayload(mask));
 	}
 
-	private static void toggleDoor(boolean left) {
+		private static void toggleDoor(boolean left) {
+		if (quarantineLocked) return;
 		// При нулевом заряде двери нельзя закрыть повторно.
 		if (power <= 0.0 && (left ? leftOpen : rightOpen)) return;
 		boolean open;
@@ -531,6 +535,28 @@ public final class NightManager {
 	}
 
 	/** Общий заряд: закрытые двери, камеры и фонарик расходуют энергию. */
+	/** Rockstar Freddy: quarantine forces both office doors shut for the final seconds of the night. */
+	private static void tickQuarantine() {
+		if (storyRoster == null || quarantineLocked) return;
+		StoryModeData story = StoryModeData.get(level.getServer());
+		int seconds = story.ownsStoryUpgrade("quarantine_2") ? 30
+				: story.ownsStoryUpgrade("quarantine_1") ? 15
+				: story.ownsStoryUpgrade("quarantine") ? 8 : 0;
+		if (seconds == 0) return;
+		int nightDuration = 6 * hourSeconds * 20;
+		if (nightTicks < nightDuration - seconds * 20) return;
+
+		quarantineLocked = true;
+		leftOpen = false;
+		rightOpen = false;
+		setDoors(true, false);
+		setDoors(false, false);
+		PlayerActionTracker.setDoor(guard == null ? null : guard.getUUID(), true, false);
+		PlayerActionTracker.setDoor(guard == null ? null : guard.getUUID(), false, false);
+		if (guard != null) guard.displayClientMessage(
+				Component.literal("§cКарантин: двери заблокированы до конца ночи."), true);
+	}
+
 	private static void tickPower() {
 		if (storyRoster != null && nightTicks < hourSeconds * 10) {
 			StoryModeData story = StoryModeData.get(level.getServer());
@@ -797,6 +823,7 @@ public final class NightManager {
 				if (tabletOpen && tabletPage == 0) sendVentMap();
 			}
 			if (nightTicks % 4 == 0) tickFlashlight();
+			tickQuarantine();
 			if (nightTicks >= 6 * hourSeconds * 20) {
 				win();
 				return;
