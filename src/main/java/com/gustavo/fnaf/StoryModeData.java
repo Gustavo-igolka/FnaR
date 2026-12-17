@@ -61,6 +61,9 @@ public final class StoryModeData extends SavedData {
 	private final Set<String> activeAnimatronics = new LinkedHashSet<>();
 	private final List<String> currentCandidates = new ArrayList<>();
 	private final List<String> currentSelection = new ArrayList<>();
+	private final List<String> shopOffers = new ArrayList<>();
+	private String selectedShop = "";
+	private int shopRerolls;
 
 	private boolean runActive;
 	private boolean partyMode;
@@ -106,6 +109,9 @@ public final class StoryModeData extends SavedData {
 	public Set<String> getActiveAnimatronics() { return Set.copyOf(activeAnimatronics); }
 	public List<String> getCurrentCandidates() { return List.copyOf(currentCandidates); }
 	public List<String> getCurrentSelection() { return List.copyOf(currentSelection); }
+	public List<String> getShopOffers() { return List.copyOf(shopOffers); }
+	public String getSelectedShop() { return selectedShop; }
+	public int getShopRerolls() { return shopRerolls; }
 
 	public boolean isGuardUnlocked(String id) {
 		return unlockedGuards.contains(id);
@@ -131,6 +137,30 @@ public final class StoryModeData extends SavedData {
 		lives = party ? 1 : 3;
 		setDirty();
 	}
+
+	public void setShopOffers(List<String> offers) {
+		shopOffers.clear();
+		if (offers != null) shopOffers.addAll(offers);
+		selectedShop = "";
+		setDirty();
+	}
+
+	public boolean chooseShop(String id) {
+		if (id == null || !shopOffers.contains(id) || !selectedShop.isEmpty()) return false;
+		selectedShop = id;
+		setDirty();
+		return true;
+	}
+
+	public void clearShopVisit() {
+		shopOffers.clear();
+		selectedShop = "";
+		shopRerolls = 0;
+		setDirty();
+	}
+
+	public int nextShopRerollCost() { return 2 * (shopRerolls + 1); }
+	public void incrementShopRerolls() { shopRerolls++; setDirty(); }
 
 	public void setStage(Stage stage) {
 		stageId = stage == null ? Stage.INACTIVE.name() : stage.name();
@@ -235,6 +265,9 @@ public final class StoryModeData extends SavedData {
 		tag.putInt("globalCoins", globalCoins);
 		tag.putInt("localCoins", localCoins);
 		tag.putInt("lives", lives);
+		tag.putString("selectedShop", selectedShop);
+		tag.putInt("shopRerolls", shopRerolls);
+		writeStrings(tag, "shopOffers", shopOffers);
 		writeStrings(tag, "unlockedGuards", unlockedGuards);
 		writeStrings(tag, "seenAnimatronics", seenAnimatronics);
 		writeStrings(tag, "activeAnimatronics", activeAnimatronics);
@@ -265,6 +298,9 @@ public final class StoryModeData extends SavedData {
 		data.globalCoins = Math.max(0, tag.getInt("globalCoins"));
 		data.localCoins = Math.max(0, tag.getInt("localCoins"));
 		data.lives = Math.max(0, Math.min(data.partyMode ? 1 : 3, tag.getInt("lives")));
+		data.selectedShop = tag.getString("selectedShop");
+		data.shopRerolls = Math.max(0, tag.getInt("shopRerolls"));
+		readStrings(tag, "shopOffers", data.shopOffers);
 		readStrings(tag, "unlockedGuards", data.unlockedGuards);
 		readStrings(tag, "seenAnimatronics", data.seenAnimatronics);
 		readStrings(tag, "activeAnimatronics", data.activeAnimatronics);
