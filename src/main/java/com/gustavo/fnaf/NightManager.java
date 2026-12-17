@@ -159,7 +159,9 @@ public final class NightManager {
 		tabletOpen = false;
 		tabletPage = 0;
 		flashlight = false;
-		power = 100.0;
+		StoryModeData storyUpgrades = allowedAnimatronicIds == null ? null : StoryModeData.get(lvl.getServer());
+		power = storyUpgrades != null && storyUpgrades.ownsStoryUpgrade("generator_1") ? 125.0
+				: storyUpgrades != null && storyUpgrades.ownsStoryUpgrade("generator") ? 110.0 : 100.0;
 		cameraIndex = 0;
 		nightTicks = 0;
 		PlayerActionTracker.reset();
@@ -237,8 +239,7 @@ public final class NightManager {
 	}
 
 	public static void onDisconnect(ServerPlayer p) {
-		if (guard != null && guard.getUUID().equals(p.getUUID())) {
-			unfreeze(p);
+		if (guard != null && guard.getUUID().equals(p.getUUID())) {			unfreeze(p);
 			guard = null;
 			stop();
 		}
@@ -477,8 +478,7 @@ public final class NightManager {
 				Vec3 nearest = origin.add(direction.scale(along));
 				double distance = window.distanceTo(nearest);
 				if (distance <= 1.25 && along <= obstructionDistance + 0.05) {
-					return new PlayerActionTracker.Target(PlayerActionTracker.TargetType.FRONT_WINDOW, -1);
-				}
+					return new PlayerActionTracker.Target(PlayerActionTracker.TargetType.FRONT_WINDOW, -1);				}
 			}
 		}
 
@@ -530,6 +530,10 @@ public final class NightManager {
 
 	/** Общий заряд: закрытые двери, камеры и фонарик расходуют энергию. */
 	private static void tickPower() {
+		if (storyRoster != null && nightTicks < hourSeconds * 10) {
+			StoryModeData story = StoryModeData.get(level.getServer());
+			if (story.ownsStoryUpgrade("half_hour_generator")) return;
+		}
 		double drainPerSecond = (flashlight ? 0.8 : 0.0)
 				+ (cameras ? 0.35 : 0.0)
 				+ (!leftOpen ? 0.15 : 0.0)
@@ -688,6 +692,9 @@ public final class NightManager {
 
 	private static int effectiveAi(Animatronic animatronic, FnafData data) {
 		if (storyRoster == null) return data.getAi(animatronic);
+		StoryModeData story = StoryModeData.get(level.getServer());
+		if (story.ownsStoryUpgrade("delayed_start_1") && nightTicks < 15 * 20) return 0;
+		if (story.ownsStoryUpgrade("delayed_start") && nightTicks < 8 * 20) return 0;
 		return storyRoster.contains(animatronic.id) ? 7 : 0;
 	}
 
@@ -717,8 +724,7 @@ public final class NightManager {
 	// ---------- аниматроники ----------
 
 	/** Для Фредди выбирается случайный из заданных маршрутов. */
-	private static List<BlockPos> pickRoute(FnafData data, Animatronic a, ServerLevel lvl) {
-		List<List<BlockPos>> options = new ArrayList<>();
+	private static List<BlockPos> pickRoute(FnafData data, Animatronic a, ServerLevel lvl) {		List<List<BlockPos>> options = new ArrayList<>();
 		int max = a == Animatronic.FREDDY ? 9 : 1;
 		for (int n = 1; n <= max; n++) {
 			List<BlockPos> r = data.route(a.routeKey(n));
