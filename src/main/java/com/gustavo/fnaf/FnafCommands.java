@@ -36,6 +36,12 @@ public final class FnafCommands {
 										.then(Commands.argument("difficulty", StringArgumentType.word())
 											.executes(c -> storyBegin(c.getSource(), StringArgumentType.getString(c, "guard"), StringArgumentType.getString(c, "difficulty"))))))
 						.then(Commands.literal("status").executes(c -> storyStatus(c.getSource())))
+						.then(Commands.literal("shops").executes(c -> storyShops(c.getSource())))
+						.then(Commands.literal("shop")
+								.then(Commands.argument("vendor", StringArgumentType.word())
+										.executes(c -> storyChooseShop(c.getSource(), StringArgumentType.getString(c, "vendor")))))
+						.then(Commands.literal("reroll").executes(c -> storyReroll(c.getSource())))
+						.then(Commands.literal("leave-shop").executes(c -> storyLeaveShop(c.getSource())))
 						.then(Commands.literal("offer").executes(c -> storyOffer(c.getSource())))
 						.then(Commands.literal("choose")
 								.then(Commands.argument("animatronic", StringArgumentType.word()).suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("bonnie", "chica", "freddy", "foxy", "golden_freddy", "endo_01"), builder))
@@ -104,6 +110,55 @@ public final class FnafCommands {
 		src.sendSuccess(() -> Component.literal("Story Mode начат: охранник " + guard + ", сложность " + difficulty
 				+ ", стартовый капитал " + selectedDifficulty.startingGlobalCoins + " ГМ. Следующий шаг: /fnaf story offer"), true);
 		return 1;
+	}
+
+
+	private static int storyShops(CommandSourceStack src) {
+		try {
+			List<String> offers = StoryShopManager.generateOffers(src.getServer());
+			src.sendSuccess(() -> Component.literal("Продавцы на выбор: " + String.join(", ", offers)
+					+ ". Выбери одного: /fnaf story shop <vendor>."), false);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyChooseShop(CommandSourceStack src, String vendor) {
+		try {
+			StoryShopManager.choose(src.getServer(), vendor);
+			src.sendSuccess(() -> Component.literal("Выбран продавец: " + vendor
+					+ ". Можно покупать у него; чтобы продолжить, используй /fnaf story leave-shop."), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyReroll(CommandSourceStack src) {
+		try {
+			int cost = StoryShopManager.reroll(src.getServer());
+			List<String> offers = StoryShopManager.generateOffers(src.getServer());
+			src.sendSuccess(() -> Component.literal("Обновление стоило " + cost + " ЛМ. Новые продавцы: "
+					+ String.join(", ", offers)), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyLeaveShop(CommandSourceStack src) {
+		try {
+			StoryShopManager.leave(src.getServer());
+			src.sendSuccess(() -> Component.literal("Магазин закрыт. Теперь можно формировать квоту аниматроников: /fnaf story offer."), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
 	}
 
 	private static int storyStatus(CommandSourceStack src) {
