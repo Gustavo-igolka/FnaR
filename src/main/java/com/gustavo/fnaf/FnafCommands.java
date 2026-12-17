@@ -30,6 +30,19 @@ public final class FnafCommands {
 				.then(Commands.literal("start").executes(c -> start(c.getSource())))
 				.then(Commands.literal("stop").executes(c -> stop(c.getSource())))
 				.then(Commands.literal("info").executes(c -> info(c.getSource())))
+				.then(Commands.literal("story")
+						.then(Commands.literal("begin")
+								.then(Commands.argument("guard", StringArgumentType.word())
+										.then(Commands.argument("difficulty", StringArgumentType.word())
+											.executes(c -> storyBegin(c.getSource(), StringArgumentType.getString(c, "guard"), StringArgumentType.getString(c, "difficulty"))))))
+						.then(Commands.literal("status").executes(c -> storyStatus(c.getSource())))
+						.then(Commands.literal("offer").executes(c -> storyOffer(c.getSource())))
+						.then(Commands.literal("choose")
+								.then(Commands.argument("animatronic", StringArgumentType.word()).suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("bonnie", "chica", "freddy", "foxy", "golden_freddy", "endo_01"), builder))
+										.executes(c -> storyChoose(c.getSource(), StringArgumentType.getString(c, "animatronic")))))
+						.then(Commands.literal("confirm").executes(c -> storyConfirm(c.getSource())))
+						.then(Commands.literal("night").executes(c -> storyNight(c.getSource())))
+						.then(Commands.literal("abort").executes(c -> storyAbort(c.getSource()))))
 				.then(Commands.literal("debug").executes(c -> debug(c.getSource())))
 				.then(Commands.literal("wand").executes(c -> wand(c.getSource())))
 				.then(Commands.literal("camera")
@@ -70,6 +83,111 @@ public final class FnafCommands {
 								.executes(c -> clear(c, 1))
 								.then(Commands.argument("route", IntegerArgumentType.integer(1, 9))
 										.executes(c -> clear(c, IntegerArgumentType.getInteger(c, "route")))))));
+	}
+
+	private static int storyBegin(CommandSourceStack src, String guard, String difficulty) {
+		StoryModeData data = StoryModeData.get(src.getServer());
+		StoryModeData.Difficulty selectedDifficulty = StoryModeData.Difficulty.byId(difficulty);
+		if (selectedDifficulty == null) {
+			src.sendFailure(Component.literal("Сложность: easy, normal или hard."));
+			return 0;
+		}
+		if (!data.isGuardUnlocked(guard)) {
+			src.sendFailure(Component.literal("Охранник не разблокирован или неизвестен: " + guard));
+			return 0;
+		}
+		if (data.isRunActive()) {
+			src.sendFailure(Component.literal("Уже есть активный забег. Используй /fnaf story abort, чтобы сбросить его."));
+			return 0;
+		}
+		data.beginRun(guard, selectedDifficulty, false);
+		src.sendSuccess(() -> Component.literal("Story Mode начат: охранник " + guard + ", сложность " + difficulty
+				+ ", стартовый капитал " + selectedDifficulty.startingGlobalCoins + " ГМ. Следующий шаг: /fnaf story offer"), true);
+		return 1;
+	}
+
+	private static int storyStatus(CommandSourceStack src) {
+		StoryModeData data = StoryModeData.get(src.getServer());
+		if (!data.isRunActive()) {
+			src.sendSuccess(() -> Component.literal("Активного забега Story Mode нет."), false);
+			return 1;
+		}
+		String line = "Story Mode | охранник: " + data.getGuardId() + " | сложность: "
+				+ data.getDifficulty().id + " | раунд: " + data.getRound() + " | этап: "
+				+ data.getStage() + " | ГМ: " + data.getGlobalCoins() + " | ЛМ: " + data.getLocalCoins()
+				+ " | жизни: " + data.getLives() + " | квота: " + StoryModeManager.requiredQuota(data)
+				+ " | выбрано: " + data.getCurrentSelection().size();
+		src.sendSuccess(() -> Component.literal(line), false);
+		return 1;
+	}
+
+	private static int storyOffer(CommandSourceStack src) {
+		try {
+			List<Animatronic> candidates = StoryModeManager.generateCandidates(src.getServer());
+			String names = String.join(", ", candidates.stream().map(a -> a.id).toList());
+			src.sendSuccess(() -> Component.literal("Кандидаты: " + names
+					+ ". Выбери " + StoryModeManager.requiredQuota(StoryModeData.get(src.getServer()))
+					+ " персонажей командами /fnaf story choose <id>."), false);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyChoose(CommandSourceStack src, String id) {
+		if (Animatronic.byId(id) == null) {
+			src.sendFailure(Component.literal("Неизвестный аниматроник: " + id));
+			return 0;
+		}
+		if (!StoryModeManager.selectCandidate(src.getServer(), id)) {
+			src.sendFailure(Component.literal("Нельзя выбрать этого персонажа: проверь этап, список кандидатов и лимит квоты."));
+			return 0;
+		}
+		src.sendSuccess(() -> Component.literal("Выбран " + id + ". " + StoryModeData.get(src.getServer()).getCurrentSelection().size()
+				+ "/" + StoryModeManager.requiredQuota(StoryModeData.get(src.getServer()))), false);
+		return 1;
+	}
+
+	private static int storyConfirm(CommandSourceStack src) {
+		try {
+			StoryModeManager.completeCandidateSelection(src.getServer());
+			src.sendSuccess(() -> Component.literal("Состав раунда подтверждён: "
+					+ String.join(", ", StoryModeData.get(src.getServer()).getActiveAnimatronics())
+					+ ". Запусти /fnaf story night, находясь в точке поста охраны."), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyNight(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer player = src.getPlayerOrException();
+		try {
+			List<Animatronic> missing = StoryModeManager.startNight(player, player.blockPosition());
+			if (!missing.isEmpty()) {
+				String names = String.join(", ", missing.stream().map(a -> a.id).toList());
+				player.sendSystemMessage(Component.literal("Ночь запущена, но не найдены маршруты: " + names));
+			}
+			player.sendSystemMessage(Component.literal("Ночь Story Mode началась."));
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyAbort(CommandSourceStack src) {
+		StoryModeData data = StoryModeData.get(src.getServer());
+		if (!data.isRunActive()) {
+			src.sendFailure(Component.literal("Активного забега нет."));
+			return 0;
+		}
+		if (NightManager.isRunning()) NightManager.stop();
+		data.endRun();
+		src.sendSuccess(() -> Component.literal("Забег Story Mode сброшен."), true);
+		return 1;
 	}
 
 	private static int setWindow(CommandSourceStack src) throws CommandSyntaxException {
