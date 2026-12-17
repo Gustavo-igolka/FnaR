@@ -35,13 +35,14 @@ public final class StoryModeManager {
 		}
 
 		int requested = data.getRound() == 1 ? 5 : 4;
-		if (pool.size() < requested) {
-			throw new IllegalStateException("Not enough implemented animatronics: need "
-					+ requested + " new candidates, only " + pool.size() + " remain.");
+		if (pool.isEmpty()) {
+			throw new IllegalStateException("В текущей сборке больше нет новых реализованных аниматроников для выбора.");
 		}
 
 		Collections.shuffle(pool);
-		List<Animatronic> candidates = List.copyOf(pool.subList(0, requested));
+		// Пока реализован не весь ростер, предлагаем все оставшиеся варианты,
+		// не нарушая правило запрета повторного предложения выбранных персонажей.
+		List<Animatronic> candidates = List.copyOf(pool.subList(0, Math.min(requested, pool.size())));
 		data.setCandidates(candidates.stream().map(a -> a.id).toList());
 		return candidates;
 	}
