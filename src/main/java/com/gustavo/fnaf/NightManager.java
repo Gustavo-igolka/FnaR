@@ -50,6 +50,8 @@ public final class NightManager {
 	private static final ResourceLocation FREEZE_ID = FnaR.id("guard_freeze");
 
 	private static boolean running = false;
+	/** Null means free play; otherwise contains the Story Mode run roster. */
+	private static java.util.Set<String> storyRoster = null;
 	private static boolean debug = false;
 	private static ServerLevel level;
 	private static final Map<Animatronic, AnimatronicEntity> entities = new EnumMap<>(Animatronic.class);
@@ -138,6 +140,7 @@ public final class NightManager {
 	public static List<Animatronic> start(ServerLevel lvl, ServerPlayer g, BlockPos postPos,
 			java.util.Set<String> allowedAnimatronicIds) {
 		stop();
+		storyRoster = allowedAnimatronicIds == null ? null : java.util.Set.copyOf(allowedAnimatronicIds);
 		level = lvl;
 		FnafData data = FnafData.get(lvl.getServer());
 
@@ -228,6 +231,7 @@ public final class NightManager {
 		flashlight = false;
 		guard = null;
 		running = false;
+		storyRoster = null;
 		PlayerActionTracker.reset();
 		SharedMechanics.reset();
 	}
@@ -589,7 +593,7 @@ public final class NightManager {
 	private static void trySpawnGoldenFreddy() {
 		if (guard == null || post == null || entities.containsKey(Animatronic.GOLDEN_FREDDY)) return;
 		FnafData data = FnafData.get(guard.getServer());
-		int ai = data.getAi(Animatronic.GOLDEN_FREDDY);
+		int ai = effectiveAi(Animatronic.GOLDEN_FREDDY, data);
 		int roll = level.random.nextInt(Animatronic.GOLDEN_FREDDY.chanceDenominator) + 1;
 		boolean hit = ai > 0 && roll <= ai;
 		if (debug) {
@@ -617,7 +621,7 @@ public final class NightManager {
 	/** Endo-01 делает попытку появления каждые 10 секунд и сохраняет место в очереди окна. */
 	private static void trySpawnEndo(FnafData data) {
 		if (guard == null) return;
-		int ai = data.getAi(Animatronic.ENDO_01);
+		int ai = effectiveAi(Animatronic.ENDO_01, data);
 		int roll = level.random.nextInt(Animatronic.ENDO_01.chanceDenominator) + 1;
 		boolean hit = ai > 0 && roll <= ai;
 		if (debug) {
@@ -674,7 +678,16 @@ public final class NightManager {
 		return false;
 	}
 
+	private static int effectiveAi(Animatronic animatronic, FnafData data) {
+		if (storyRoster == null) return data.getAi(animatronic);
+		return storyRoster.contains(animatronic.id) ? 7 : 0;
+	}
+
 	private static boolean tickEncounters(FnafData data) {
+		if (storyRoster != null) {
+			if (!storyRoster.contains(Animatronic.GOLDEN_FREDDY.id)
+					&& !storyRoster.contains(Animatronic.ENDO_01.id)) return false;
+		}
 		AnimatronicEntity golden = entities.get(Animatronic.GOLDEN_FREDDY);
 		if (golden != null && golden.isAlive()) {
 			if (mask) {
@@ -797,7 +810,7 @@ public final class NightManager {
 			if (t < a.intervalTicks) continue;
 			timers.put(a, 0);
 
-			int ai = data.getAi(a);
+			int ai = effectiveAi(a, data);
 			int roll = level.random.nextInt(20) + 1;
 			boolean hit = roll <= ai;
 			if (debug) {
