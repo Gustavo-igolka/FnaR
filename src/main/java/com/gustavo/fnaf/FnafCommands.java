@@ -42,6 +42,10 @@ public final class FnafCommands {
 										.executes(c -> storyChooseShop(c.getSource(), StringArgumentType.getString(c, "vendor")))))
 						.then(Commands.literal("reroll").executes(c -> storyReroll(c.getSource())))
 						.then(Commands.literal("leave-shop").executes(c -> storyLeaveShop(c.getSource())))
+						.then(Commands.literal("catalog").executes(c -> storyShopCatalog(c.getSource())))
+						.then(Commands.literal("buy")
+								.then(Commands.argument("item", StringArgumentType.word())
+										.executes(c -> storyShopBuy(c.getSource(), StringArgumentType.getString(c, "item")))))
 						.then(Commands.literal("offer").executes(c -> storyOffer(c.getSource())))
 						.then(Commands.literal("choose")
 								.then(Commands.argument("animatronic", StringArgumentType.word()).suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("bonnie", "chica", "freddy", "foxy", "golden_freddy", "endo_01"), builder))
@@ -161,6 +165,31 @@ public final class FnafCommands {
 		}
 	}
 
+
+	private static int storyShopCatalog(CommandSourceStack src) {
+		try {
+			for (String line : StoryShopManager.catalog(src.getServer())) {
+				src.sendSuccess(() -> Component.literal(line), false);
+			}
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyShopBuy(CommandSourceStack src, String item) {
+		try {
+			double cost = StoryShopManager.buy(src.getServer(), item);
+			src.sendSuccess(() -> Component.literal("Покупка совершена за "
+					+ String.format(java.util.Locale.ROOT, "%.1f", cost) + " ГМ."), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
 	private static int storyStatus(CommandSourceStack src) {
 		StoryModeData data = StoryModeData.get(src.getServer());
 		if (!data.isRunActive()) {
@@ -169,7 +198,7 @@ public final class FnafCommands {
 		}
 		String line = "Story Mode | охранник: " + data.getGuardId() + " | сложность: "
 				+ data.getDifficulty().id + " | раунд: " + data.getRound() + " | этап: "
-				+ data.getStage() + " | ГМ: " + data.getGlobalCoins() + " | ЛМ: " + data.getLocalCoins()
+				+ data.getStage() + " | ГМ: " + String.format(java.util.Locale.ROOT, "%.1f", data.getGlobalCoins()) + " | ЛМ: " + data.getLocalCoins()
 				+ " | жизни: " + data.getLives() + " | квота: " + StoryModeManager.requiredQuota(data)
 				+ " | выбрано: " + data.getCurrentSelection().size();
 		src.sendSuccess(() -> Component.literal(line), false);
