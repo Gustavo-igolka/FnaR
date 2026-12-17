@@ -76,8 +76,6 @@ public final class StoryShopManager {
 			throw new IllegalStateException("Покупки пока подключены только для Rockstar Chica.");
 		ChicaItem item = CHICA_ITEMS.stream().filter(i -> i.id().equals(itemId)).findFirst()
 				.orElseThrow(() -> new IllegalStateException("Неизвестный предмет: " + itemId));
-		if (data.getStoryItems().contains(itemId))
-			throw new IllegalStateException("Этот предмет уже куплен в текущем забеге.");
 		double cost = price(data, item.easyPrice());
 		if (data.getGlobalCoins() + 1.0e-6 < cost)
 			throw new IllegalStateException("Недостаточно ГМ. Нужно: " + String.format(java.util.Locale.ROOT, "%.1f", cost));
