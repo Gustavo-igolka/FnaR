@@ -306,7 +306,7 @@ public final class NightManager {
 		ServerPlayNetworking.send(p, new MaskStatePayload(mask));
 	}
 
-		private static void toggleDoor(boolean left) {
+	private static void toggleDoor(boolean left) {
 		if (quarantineLocked) return;
 		// При нулевом заряде двери нельзя закрыть повторно.
 		if (power <= 0.0 && (left ? leftOpen : rightOpen)) return;
@@ -534,7 +534,6 @@ public final class NightManager {
 		flashlightLights.clear();
 	}
 
-	/** Общий заряд: закрытые двери, камеры и фонарик расходуют энергию. */
 	/** Rockstar Freddy: quarantine forces both office doors shut for the final seconds of the night. */
 	private static void tickQuarantine() {
 		if (storyRoster == null || quarantineLocked) return;
@@ -557,6 +556,7 @@ public final class NightManager {
 				Component.literal("§cКарантин: двери заблокированы до конца ночи."), true);
 	}
 
+	/** Общий заряд: закрытые двери, камеры и фонарик расходуют энергию. */
 	private static void tickPower() {
 		if (storyRoster != null && nightTicks < hourSeconds * 10) {
 			StoryModeData story = StoryModeData.get(level.getServer());
