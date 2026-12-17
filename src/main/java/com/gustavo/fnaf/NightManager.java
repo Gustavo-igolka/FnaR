@@ -128,6 +128,15 @@ public final class NightManager {
 	 * Возвращает аниматроников, которые не появились (нет маршрута).
 	 */
 	public static List<Animatronic> start(ServerLevel lvl, ServerPlayer g, BlockPos postPos) {
+		return start(lvl, g, postPos, null);
+	}
+
+	/**
+	 * Starts a night with a restricted Story Mode roster.
+	 * A null roster preserves the normal free-play behaviour.
+	 */
+	public static List<Animatronic> start(ServerLevel lvl, ServerPlayer g, BlockPos postPos,
+			java.util.Set<String> allowedAnimatronicIds) {
 		stop();
 		level = lvl;
 		FnafData data = FnafData.get(lvl.getServer());
@@ -172,6 +181,7 @@ public final class NightManager {
 		List<Animatronic> missing = new ArrayList<>();
 		for (Animatronic a : Animatronic.values()) {
 			if (a.encounterBased) continue;
+			if (allowedAnimatronicIds != null && !allowedAnimatronicIds.contains(a.id)) continue;
 			List<net.minecraft.core.BlockPos> route = pickRoute(data, a, lvl);
 			if (route == null) {
 				missing.add(a);
