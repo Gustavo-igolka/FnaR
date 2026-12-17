@@ -46,6 +46,23 @@ public final class StoryModeManager {
 		return candidates;
 	}
 
+	/**
+	 * Launches the configured Story Mode roster using the existing night engine.
+	 * The caller supplies the configured guard-post block; the normal route,
+	 * camera, vent, door and power setup remains owned by NightManager.
+	 */
+	public static List<Animatronic> startNight(net.minecraft.server.level.ServerPlayer player,
+			net.minecraft.core.BlockPos guardPost) {
+		StoryModeData data = data(player.getServer());
+		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.NIGHT) {
+			throw new IllegalStateException("Story Mode is not ready to start a night.");
+		}
+		if (data.getActiveAnimatronics().isEmpty()) {
+			throw new IllegalStateException("No animatronics have been selected for this run.");
+		}
+		return NightManager.start(player.serverLevel(), player, guardPost, data.getActiveAnimatronics());
+	}
+
 	public static int requiredQuota(StoryModeData data) {
 		StoryModeData.Difficulty difficulty = data.getDifficulty();
 		if (difficulty == null || !data.isRunActive()) return 0;
