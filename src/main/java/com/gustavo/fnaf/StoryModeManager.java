@@ -90,9 +90,6 @@ public final class StoryModeManager {
 			for (int i = 0; i < Math.min(reaperKills, targets.size()); i++) {
 				data.removeActiveAnimatronic(targets.get(i));
 			}
-			if (data.getActiveAnimatronics().isEmpty()) {
-				throw new IllegalStateException("Мини-жнец удалил всех активных аниматроников; ночь не может начаться.");
-			}
 		}
 
 		return NightManager.start(player.serverLevel(), player, guardPost, data.getActiveAnimatronics());
