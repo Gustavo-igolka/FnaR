@@ -1,0 +1,274 @@
+package com.gustavo.fnaf;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/**
+ * Persistent Story Mode progress.
+ *
+ * Permanent unlocks survive run resets. Run-scoped values are cleared when a
+ * run ends, while the active run is saved with the world so a server restart
+ * does not silently erase it.
+ */
+public final class StoryModeData extends SavedData {
+	public enum Difficulty {
+		EASY("easy", 30, 2, 1),
+		NORMAL("normal", 40, 3, 2),
+		HARD("hard", 45, 4, 3);
+
+		public final String id;
+		public final int startingGlobalCoins;
+		public final int firstRoundQuota;
+		public final int laterRoundQuota;
+
+		Difficulty(String id, int startingGlobalCoins, int firstRoundQuota, int laterRoundQuota) {
+			this.id = id;
+			this.startingGlobalCoins = startingGlobalCoins;
+			this.firstRoundQuota = firstRoundQuota;
+			this.laterRoundQuota = laterRoundQuota;
+		}
+
+		public static Difficulty byId(String id) {
+			for (Difficulty value : values()) {
+				if (value.id.equalsIgnoreCase(id)) return value;
+			}
+			return null;
+		}
+	}
+
+	public enum Stage {
+		INACTIVE,
+		GUARD_SELECTION,
+		DIFFICULTY_SELECTION,
+		SHOP,
+		ANIMATRONIC_SELECTION,
+		NIGHT,
+		ENDING
+	}
+
+	private static final String DATA_NAME = "fnar_story_mode";
+
+	private final Set<String> unlockedGuards = new LinkedHashSet<>();
+	private final Set<String> seenAnimatronics = new LinkedHashSet<>();
+	private final Set<String> activeAnimatronics = new LinkedHashSet<>();
+	private final List<String> currentCandidates = new ArrayList<>();
+	private final List<String> currentSelection = new ArrayList<>();
+
+	private boolean runActive;
+	private boolean partyMode;
+	private String guardId = "";
+	private String difficultyId = "";
+	private String stageId = Stage.INACTIVE.name();
+	private int round;
+	private int globalCoins;
+	private int localCoins;
+	private int lives = 3;
+
+	public static final SavedData.Factory<StoryModeData> FACTORY =
+			new SavedData.Factory<>(StoryModeData::new, StoryModeData::load, null);
+
+	public static StoryModeData get(MinecraftServer server) {
+		return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
+	}
+
+	public StoryModeData() {
+		// The three basic guards are available in every new world.
+		unlockedGuards.add("mike_schmidt");
+		unlockedGuards.add("jeremy_fitzgerald");
+		unlockedGuards.add("fritz_smith");
+	}
+
+	public boolean isRunActive() { return runActive; }
+	public boolean isPartyMode() { return partyMode; }
+	public String getGuardId() { return guardId; }
+	public Difficulty getDifficulty() { return Difficulty.byId(difficultyId); }
+	public Stage getStage() {
+		try {
+			return Stage.valueOf(stageId);
+		} catch (IllegalArgumentException ex) {
+			return Stage.INACTIVE;
+		}
+	}
+	public int getRound() { return round; }
+	public int getGlobalCoins() { return globalCoins; }
+	public int getLocalCoins() { return localCoins; }
+	public int getLives() { return lives; }
+	public Set<String> getUnlockedGuards() { return Set.copyOf(unlockedGuards); }
+	public Set<String> getSeenAnimatronics() { return Set.copyOf(seenAnimatronics); }
+	public Set<String> getActiveAnimatronics() { return Set.copyOf(activeAnimatronics); }
+	public List<String> getCurrentCandidates() { return List.copyOf(currentCandidates); }
+	public List<String> getCurrentSelection() { return List.copyOf(currentSelection); }
+
+	public boolean isGuardUnlocked(String id) {
+		return unlockedGuards.contains(id);
+	}
+
+	public void unlockGuard(String id) {
+		if (id != null && !id.isBlank() && unlockedGuards.add(id)) setDirty();
+	}
+
+	/** Starts a fresh solo or party run after guard and difficulty have been chosen. */
+	public void beginRun(String guard, Difficulty difficulty, boolean party) {
+		if (guard == null || difficulty == null || !isGuardUnlocked(guard)) {
+			throw new IllegalArgumentException("Guard must be unlocked and difficulty must be selected.");
+		}
+		clearRun();
+		runActive = true;
+		partyMode = party;
+		guardId = guard;
+		difficultyId = difficulty.id;
+		stageId = Stage.SHOP.name();
+		round = 1;
+		globalCoins = difficulty.startingGlobalCoins;
+		lives = party ? 1 : 3;
+		setDirty();
+	}
+
+	public void setStage(Stage stage) {
+		stageId = stage == null ? Stage.INACTIVE.name() : stage.name();
+		setDirty();
+	}
+
+	public void setRound(int value) {
+		round = Math.max(1, Math.min(10, value));
+		setDirty();
+	}
+
+	public void setGlobalCoins(int value) {
+		globalCoins = Math.max(0, value);
+		setDirty();
+	}
+
+	public void addGlobalCoins(int amount) {
+		setGlobalCoins(globalCoins + amount);
+	}
+
+	public void setLocalCoins(int value) {
+		localCoins = Math.max(0, value);
+		setDirty();
+	}
+
+	public void addLocalCoins(int amount) {
+		setLocalCoins(localCoins + amount);
+	}
+
+	public void setLives(int value) {
+		lives = Math.max(0, Math.min(partyMode ? 1 : 3, value));
+		setDirty();
+	}
+
+	public void setCandidates(List<String> candidates) {
+		currentCandidates.clear();
+		if (candidates != null) currentCandidates.addAll(candidates);
+		currentSelection.clear();
+		stageId = Stage.ANIMATRONIC_SELECTION.name();
+		setDirty();
+	}
+
+	public boolean selectCandidate(String id) {
+		if (id == null || !currentCandidates.contains(id) || currentSelection.contains(id)) return false;
+		currentSelection.add(id);
+		setDirty();
+		return true;
+	}
+
+	public void completeAnimatronicSelection() {
+		for (String id : currentSelection) {
+			activeAnimatronics.add(id);
+			seenAnimatronics.add(id);
+		}
+		currentCandidates.clear();
+		currentSelection.clear();
+		stageId = Stage.NIGHT.name();
+		setDirty();
+	}
+
+	public void markNightComplete() {
+		localCoins = 0;
+		if (round >= 10) {
+			stageId = Stage.ENDING.name();
+		} else {
+			round++;
+			stageId = Stage.SHOP.name();
+		}
+		setDirty();
+	}
+
+	/** Ends a run without touching permanent unlocks or seen-character history. */
+	public void endRun() {
+		clearRun();
+		setDirty();
+	}
+
+	private void clearRun() {
+		runActive = false;
+		partyMode = false;
+		guardId = "";
+		difficultyId = "";
+		stageId = Stage.INACTIVE.name();
+		round = 0;
+		globalCoins = 0;
+		localCoins = 0;
+		lives = 3;
+		activeAnimatronics.clear();
+		currentCandidates.clear();
+		currentSelection.clear();
+	}
+
+	@Override
+	public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		tag.putBoolean("runActive", runActive);
+		tag.putBoolean("partyMode", partyMode);
+		tag.putString("guardId", guardId);
+		tag.putString("difficultyId", difficultyId);
+		tag.putString("stageId", stageId);
+		tag.putInt("round", round);
+		tag.putInt("globalCoins", globalCoins);
+		tag.putInt("localCoins", localCoins);
+		tag.putInt("lives", lives);
+		writeStrings(tag, "unlockedGuards", unlockedGuards);
+		writeStrings(tag, "seenAnimatronics", seenAnimatronics);
+		writeStrings(tag, "activeAnimatronics", activeAnimatronics);
+		writeStrings(tag, "currentCandidates", currentCandidates);
+		writeStrings(tag, "currentSelection", currentSelection);
+		return tag;
+	}
+
+	private static void writeStrings(CompoundTag tag, String key, Iterable<String> values) {
+		ListTag list = new ListTag();
+		for (String value : values) list.add(net.minecraft.nbt.StringTag.valueOf(value));
+		tag.put(key, list);
+	}
+
+	private static void readStrings(CompoundTag tag, String key, java.util.Collection<String> target) {
+		ListTag list = tag.getList(key, Tag.TAG_STRING);
+		for (int i = 0; i < list.size(); i++) target.add(list.getString(i));
+	}
+
+	public static StoryModeData load(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+		StoryModeData data = new StoryModeData();
+		data.runActive = tag.getBoolean("runActive");
+		data.partyMode = tag.getBoolean("partyMode");
+		data.guardId = tag.getString("guardId");
+		data.difficultyId = tag.getString("difficultyId");
+		data.stageId = tag.getString("stageId");
+		data.round = Math.max(0, Math.min(10, tag.getInt("round")));
+		data.globalCoins = Math.max(0, tag.getInt("globalCoins"));
+		data.localCoins = Math.max(0, tag.getInt("localCoins"));
+		data.lives = Math.max(0, Math.min(data.partyMode ? 1 : 3, tag.getInt("lives")));
+		readStrings(tag, "unlockedGuards", data.unlockedGuards);
+		readStrings(tag, "seenAnimatronics", data.seenAnimatronics);
+		readStrings(tag, "activeAnimatronics", data.activeAnimatronics);
+		readStrings(tag, "currentCandidates", data.currentCandidates);
+		readStrings(tag, "currentSelection", data.currentSelection);
+		return data;
+	}
+}
