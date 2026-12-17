@@ -35,6 +35,9 @@ public final class StoryModeManager {
 		}
 
 		int requested = data.getRound() == 1 ? 5 : 4;
+		if (data.ownsStoryUpgrade("black_market_2")) requested += 3;
+		else if (data.ownsStoryUpgrade("black_market_1")) requested += 2;
+		else if (data.ownsStoryUpgrade("black_market")) requested += 1;
 		int quota = requiredQuota(data);
 		if (pool.size() < quota) {
 			throw new IllegalStateException("Для квоты " + quota + " не хватает новых реализованных аниматроников: осталось "
@@ -63,6 +66,15 @@ public final class StoryModeManager {
 		if (data.getActiveAnimatronics().isEmpty()) {
 			throw new IllegalStateException("No animatronics have been selected for this run.");
 		}
+		if (NightManager.isRunning()) {
+			throw new IllegalStateException("A night is already running.");
+		}
+
+		// Rockstar Freddy's Investment line pays once at the beginning of each round.
+		if (data.ownsStoryUpgrade("investment_2")) data.addLocalCoins(15);
+		else if (data.ownsStoryUpgrade("investment_1")) data.addLocalCoins(8);
+		else if (data.ownsStoryUpgrade("investment")) data.addLocalCoins(2);
+
 		return NightManager.start(player.serverLevel(), player, guardPost, data.getActiveAnimatronics());
 	}
 
