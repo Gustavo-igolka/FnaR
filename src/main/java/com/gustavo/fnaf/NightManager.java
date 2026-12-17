@@ -463,23 +463,41 @@ public final class NightManager {
 				+ " §7(← / → — переключение)"), true);
 	}
 
+	/** Rockstar Freddy flashlight upgrades scale beam reach and block-light strength. */
+	private static double flashlightRange() {
+		if (storyRoster == null) return 12.0;
+		StoryModeData story = StoryModeData.get(level.getServer());
+		if (story.ownsStoryUpgrade("super_flashlight_1")) return 15.0;
+		if (story.ownsStoryUpgrade("super_flashlight")) return 13.2;
+		return 12.0;
+	}
+
+	private static int flashlightLightLevel() {
+		if (storyRoster == null) return 12;
+		StoryModeData story = StoryModeData.get(level.getServer());
+		if (story.ownsStoryUpgrade("super_flashlight_1")) return 15;
+		if (story.ownsStoryUpgrade("super_flashlight")) return 13;
+		return 12;
+	}
+
 	/** Определяет, на какую игровую цель направлен фонарик в текущем виде игрока. */
 	private static PlayerActionTracker.Target findFlashlightTarget(Entity view) {
 		if (cameras) return PlayerActionTracker.Target.camera(cameraIndex);
 
 		Vec3 origin = view.getEyePosition();
 		Vec3 direction = view.getLookAngle().normalize();
-		Vec3 end = origin.add(direction.scale(12.0));
+		double range = flashlightRange();
+		Vec3 end = origin.add(direction.scale(range));
 		BlockHitResult hit = level.clip(new ClipContext(origin, end,
 				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, view));
 		double obstructionDistance = hit.getType() == HitResult.Type.BLOCK
-				? hit.getLocation().distanceTo(origin) : 12.0;
+				? hit.getLocation().distanceTo(origin) : range;
 
 		FnafData data = FnafData.get(level.getServer());
 		if (data.windowSpawn != null) {
 			Vec3 window = Vec3.atCenterOf(data.windowSpawn);
 			double along = window.subtract(origin).dot(direction);
-			if (along >= 0.0 && along <= 12.0) {
+			if (along >= 0.0 && along <= range) {
 				Vec3 nearest = origin.add(direction.scale(along));
 				double distance = window.distanceTo(nearest);
 				if (distance <= 1.25 && along <= obstructionDistance + 0.05) {
@@ -508,13 +526,15 @@ public final class NightManager {
 		Vec3 origin = view.getEyePosition();
 		Vec3 direction = view.getLookAngle().normalize();
 		java.util.Set<BlockPos> placed = new java.util.HashSet<>();
-		for (double distance = 0.8; distance <= 12.0; distance += 0.65) {
+		double range = flashlightRange();
+		int lightLevel = flashlightLightLevel();
+		for (double distance = 0.8; distance <= range; distance += 0.65) {
 			Vec3 point = origin.add(direction.scale(distance));
 			BlockPos pos = BlockPos.containing(point);
 			if (!placed.add(pos)) continue;
 			if (!level.hasChunkAt(pos)) break;
 			if (!level.isEmptyBlock(pos)) break;
-			BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 12);
+			BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lightLevel);
 			level.setBlock(pos, light, 3);
 			flashlightLights.add(pos.immutable());
 			if (distance % 1.3 < 0.4) {
