@@ -35,8 +35,10 @@ public final class StoryModeManager {
 		}
 
 		int requested = data.getRound() == 1 ? 5 : 4;
-		if (pool.isEmpty()) {
-			throw new IllegalStateException("В текущей сборке больше нет новых реализованных аниматроников для выбора.");
+		int quota = requiredQuota(data);
+		if (pool.size() < quota) {
+			throw new IllegalStateException("Для квоты " + quota + " не хватает новых реализованных аниматроников: осталось "
+					+ pool.size() + ". Нужен полный ростер Story Mode.");
 		}
 
 		Collections.shuffle(pool);
