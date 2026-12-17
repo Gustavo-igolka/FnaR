@@ -239,7 +239,8 @@ public final class NightManager {
 	}
 
 	public static void onDisconnect(ServerPlayer p) {
-		if (guard != null && guard.getUUID().equals(p.getUUID())) {			unfreeze(p);
+		if (guard != null && guard.getUUID().equals(p.getUUID())) {
+			unfreeze(p);
 			guard = null;
 			stop();
 		}
@@ -478,7 +479,8 @@ public final class NightManager {
 				Vec3 nearest = origin.add(direction.scale(along));
 				double distance = window.distanceTo(nearest);
 				if (distance <= 1.25 && along <= obstructionDistance + 0.05) {
-					return new PlayerActionTracker.Target(PlayerActionTracker.TargetType.FRONT_WINDOW, -1);				}
+					return new PlayerActionTracker.Target(PlayerActionTracker.TargetType.FRONT_WINDOW, -1);
+				}
 			}
 		}
 
@@ -724,7 +726,8 @@ public final class NightManager {
 	// ---------- аниматроники ----------
 
 	/** Для Фредди выбирается случайный из заданных маршрутов. */
-	private static List<BlockPos> pickRoute(FnafData data, Animatronic a, ServerLevel lvl) {		List<List<BlockPos>> options = new ArrayList<>();
+	private static List<BlockPos> pickRoute(FnafData data, Animatronic a, ServerLevel lvl) {
+		List<List<BlockPos>> options = new ArrayList<>();
 		int max = a == Animatronic.FREDDY ? 9 : 1;
 		for (int n = 1; n <= max; n++) {
 			List<BlockPos> r = data.route(a.routeKey(n));
