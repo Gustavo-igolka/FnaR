@@ -62,6 +62,9 @@ public final class StoryModeData extends SavedData {
 	private final List<String> currentCandidates = new ArrayList<>();
 	private final List<String> currentSelection = new ArrayList<>();
 	private final List<String> shopOffers = new ArrayList<>();
+	private final Set<String> ownedStoryUpgrades = new LinkedHashSet<>();
+	private final List<String> storyItems = new ArrayList<>();
+	private int purchasesThisVisit;
 	private String selectedShop = "";
 	private int shopRerolls;
 
@@ -71,7 +74,7 @@ public final class StoryModeData extends SavedData {
 	private String difficultyId = "";
 	private String stageId = Stage.INACTIVE.name();
 	private int round;
-	private int globalCoins;
+	private double globalCoins;
 	private int localCoins;
 	private int lives = 3;
 
@@ -101,7 +104,7 @@ public final class StoryModeData extends SavedData {
 		}
 	}
 	public int getRound() { return round; }
-	public int getGlobalCoins() { return globalCoins; }
+	public double getGlobalCoins() { return globalCoins; }
 	public int getLocalCoins() { return localCoins; }
 	public int getLives() { return lives; }
 	public Set<String> getUnlockedGuards() { return Set.copyOf(unlockedGuards); }
@@ -112,6 +115,15 @@ public final class StoryModeData extends SavedData {
 	public List<String> getShopOffers() { return List.copyOf(shopOffers); }
 	public String getSelectedShop() { return selectedShop; }
 	public int getShopRerolls() { return shopRerolls; }
+	public Set<String> getOwnedStoryUpgrades() { return Set.copyOf(ownedStoryUpgrades); }
+	public List<String> getStoryItems() { return List.copyOf(storyItems); }
+	public int getPurchasesThisVisit() { return purchasesThisVisit; }
+
+	public boolean ownsStoryUpgrade(String id) { return ownedStoryUpgrades.contains(id); }
+	public void addStoryUpgrade(String id) { if (ownedStoryUpgrades.add(id)) setDirty(); }
+	public void replaceStoryUpgrade(String oldId, String newId) { ownedStoryUpgrades.remove(oldId); ownedStoryUpgrades.add(newId); setDirty(); }
+	public void addStoryItem(String id) { storyItems.add(id); setDirty(); }
+	public void countVisitPurchase() { purchasesThisVisit++; setDirty(); }
 
 	public boolean isGuardUnlocked(String id) {
 		return unlockedGuards.contains(id);
@@ -172,12 +184,12 @@ public final class StoryModeData extends SavedData {
 		setDirty();
 	}
 
-	public void setGlobalCoins(int value) {
+	public void setGlobalCoins(double value) {
 		globalCoins = Math.max(0, value);
 		setDirty();
 	}
 
-	public void addGlobalCoins(int amount) {
+	public void addGlobalCoins(double amount) {
 		setGlobalCoins(globalCoins + amount);
 	}
 
@@ -265,12 +277,15 @@ public final class StoryModeData extends SavedData {
 		tag.putString("difficultyId", difficultyId);
 		tag.putString("stageId", stageId);
 		tag.putInt("round", round);
-		tag.putInt("globalCoins", globalCoins);
+		tag.putDouble("globalCoins", globalCoins);
 		tag.putInt("localCoins", localCoins);
 		tag.putInt("lives", lives);
 		tag.putString("selectedShop", selectedShop);
 		tag.putInt("shopRerolls", shopRerolls);
 		writeStrings(tag, "shopOffers", shopOffers);
+		writeStrings(tag, "ownedStoryUpgrades", ownedStoryUpgrades);
+		writeStrings(tag, "storyItems", storyItems);
+		tag.putInt("purchasesThisVisit", purchasesThisVisit);
 		writeStrings(tag, "unlockedGuards", unlockedGuards);
 		writeStrings(tag, "seenAnimatronics", seenAnimatronics);
 		writeStrings(tag, "activeAnimatronics", activeAnimatronics);
@@ -298,12 +313,15 @@ public final class StoryModeData extends SavedData {
 		data.difficultyId = tag.getString("difficultyId");
 		data.stageId = tag.getString("stageId");
 		data.round = Math.max(0, Math.min(10, tag.getInt("round")));
-		data.globalCoins = Math.max(0, tag.getInt("globalCoins"));
+		data.globalCoins = Math.max(0.0, tag.contains("globalCoins", Tag.TAG_DOUBLE) ? tag.getDouble("globalCoins") : tag.getInt("globalCoins"));
 		data.localCoins = Math.max(0, tag.getInt("localCoins"));
 		data.lives = Math.max(0, Math.min(data.partyMode ? 1 : 3, tag.getInt("lives")));
 		data.selectedShop = tag.getString("selectedShop");
 		data.shopRerolls = Math.max(0, tag.getInt("shopRerolls"));
 		readStrings(tag, "shopOffers", data.shopOffers);
+		readStrings(tag, "ownedStoryUpgrades", data.ownedStoryUpgrades);
+		readStrings(tag, "storyItems", data.storyItems);
+		data.purchasesThisVisit = Math.max(0, tag.getInt("purchasesThisVisit"));
 		readStrings(tag, "unlockedGuards", data.unlockedGuards);
 		readStrings(tag, "seenAnimatronics", data.seenAnimatronics);
 		readStrings(tag, "activeAnimatronics", data.activeAnimatronics);
