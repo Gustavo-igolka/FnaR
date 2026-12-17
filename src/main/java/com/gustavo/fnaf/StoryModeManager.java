@@ -1,0 +1,75 @@
+package com.gustavo.fnaf;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+
+import net.minecraft.server.MinecraftServer;
+
+/** Coordinates the server-side Story Mode state machine. */
+public final class StoryModeManager {
+	private StoryModeManager() {}
+
+	public static StoryModeData data(MinecraftServer server) {
+		return StoryModeData.get(server);
+	}
+
+	/**
+	 * Builds the next offer without repeating animatronics already selected in
+	 * this run. Until per-character category modifiers are implemented, every
+	 * eligible animatronic has the documented base weight of 1.
+	 */
+	public static List<Animatronic> generateCandidates(MinecraftServer server) {
+		StoryModeData data = data(server);
+		if (!data.isRunActive()) throw new IllegalStateException("No active Story Mode run.");
+		if (data.getStage() != StoryModeData.Stage.SHOP
+				&& data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION) {
+			throw new IllegalStateException("Candidate selection is not available at this stage.");
+		}
+
+		Set<String> alreadySelected = data.getSeenAnimatronics();
+		List<Animatronic> pool = new ArrayList<>();
+		for (Animatronic animatronic : Animatronic.values()) {
+			if (!alreadySelected.contains(animatronic.id)) pool.add(animatronic);
+		}
+
+		int requested = data.getRound() == 1 ? 5 : 4;
+		if (pool.size() < requested) {
+			throw new IllegalStateException("Not enough implemented animatronics: need "
+					+ requested + " new candidates, only " + pool.size() + " remain.");
+		}
+
+		Collections.shuffle(pool);
+		List<Animatronic> candidates = List.copyOf(pool.subList(0, requested));
+		data.setCandidates(candidates.stream().map(a -> a.id).toList());
+		return candidates;
+	}
+
+	public static int requiredQuota(StoryModeData data) {
+		StoryModeData.Difficulty difficulty = data.getDifficulty();
+		if (difficulty == null || !data.isRunActive()) return 0;
+		return data.getRound() == 1
+				? difficulty.firstRoundQuota
+				: difficulty.laterRoundQuota;
+	}
+
+	public static boolean selectCandidate(MinecraftServer server, String id) {
+		StoryModeData data = data(server);
+		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION) {
+			return false;
+		}
+		if (data.getCurrentSelection().size() >= requiredQuota(data)) return false;
+		return data.selectCandidate(id);
+	}
+
+	/** Commits the chosen roster only when the exact round quota is satisfied. */
+	public static void completeCandidateSelection(MinecraftServer server) {
+		StoryModeData data = data(server);
+		int required = requiredQuota(data);
+		if (required == 0 || data.getCurrentSelection().size() != required) {
+			throw new IllegalStateException("Select exactly " + required + " animatronics before continuing.");
+		}
+		data.completeAnimatronicSelection();
+	}
+}
