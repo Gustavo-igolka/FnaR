@@ -82,17 +82,17 @@ public final class StoryModeManager {
 		}
 
 		// Mini-Reaper removes a random member of the chosen active roster before the night starts.
-		int reaperKills = data.ownsStoryUpgrade("mini_reaper_1") ? 2
+	int reaperKills = data.ownsStoryUpgrade("mini_reaper_1") ? 2
 				: data.ownsStoryUpgrade("mini_reaper") ? 1 : 0;
+		List<String> nightRoster = new ArrayList<>(data.getActiveAnimatronics());
 		if (reaperKills > 0) {
-			List<String> targets = new ArrayList<>(data.getActiveAnimatronics());
-			Collections.shuffle(targets);
-			for (int i = 0; i < Math.min(reaperKills, targets.size()); i++) {
-				data.removeActiveAnimatronic(targets.get(i));
+			Collections.shuffle(nightRoster);
+			for (int i = 0; i < Math.min(reaperKills, nightRoster.size()); i++) {
+				nightRoster.remove(0);
 			}
 		}
 
-		return NightManager.start(player.serverLevel(), player, guardPost, data.getActiveAnimatronics());
+		return NightManager.start(player.serverLevel(), player, guardPost, Set.copyOf(nightRoster));
 	}
 
 	public static int requiredQuota(StoryModeData data) {
