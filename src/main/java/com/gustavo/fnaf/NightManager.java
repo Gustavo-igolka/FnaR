@@ -575,8 +575,16 @@ public final class NightManager {
 
 	private static void win() {
 		ServerPlayer g = guard;
+		boolean storyNight = storyRoster != null;
+		MinecraftServer server = level == null ? null : level.getServer();
 		stop();
-		showTitle(g, "§a6 AM", "§fТы пережил ночь");
+		if (storyNight && server != null) {
+			StoryModeData story = StoryModeData.get(server);
+			if (story.isRunActive() && story.getStage() == StoryModeData.Stage.NIGHT) {
+				story.markNightComplete();
+			}
+		}
+		if (g != null) showTitle(g, "§a6 AM", "§fТы пережил ночь");
 	}
 
 	private static void scare(AnimatronicEntity e) {
