@@ -123,6 +123,7 @@ public final class StoryModeData extends SavedData {
 	public void addStoryUpgrade(String id) { if (ownedStoryUpgrades.add(id)) setDirty(); }
 	public void replaceStoryUpgrade(String oldId, String newId) { ownedStoryUpgrades.remove(oldId); ownedStoryUpgrades.add(newId); setDirty(); }
 	public void addStoryItem(String id) { storyItems.add(id); setDirty(); }
+	public void removeActiveAnimatronic(String id) { if (activeAnimatronics.remove(id)) setDirty(); }
 	public void countVisitPurchase() { purchasesThisVisit++; setDirty(); }
 
 	public boolean isGuardUnlocked(String id) {
