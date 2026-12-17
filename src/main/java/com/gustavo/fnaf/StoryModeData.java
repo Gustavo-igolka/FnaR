@@ -252,6 +252,9 @@ public final class StoryModeData extends SavedData {
 		seenAnimatronics.clear();
 		currentCandidates.clear();
 		currentSelection.clear();
+		shopOffers.clear();
+		selectedShop = "";
+		shopRerolls = 0;
 	}
 
 	@Override
