@@ -71,9 +71,29 @@ public final class StoryModeManager {
 		}
 
 		// Rockstar Freddy's Investment line pays once at the beginning of each round.
-		if (data.ownsStoryUpgrade("investment_2")) data.addLocalCoins(15);
-		else if (data.ownsStoryUpgrade("investment_1")) data.addLocalCoins(8);
-		else if (data.ownsStoryUpgrade("investment")) data.addLocalCoins(2);
+		if (data.ownsStoryUpgrade("investment_cupcake")) {
+			data.addStoryItem("golden_cupcake");
+		} else if (data.ownsStoryUpgrade("investment_2")) {
+			data.addLocalCoins(15);
+		} else if (data.ownsStoryUpgrade("investment_1")) {
+			data.addLocalCoins(8);
+		} else if (data.ownsStoryUpgrade("investment")) {
+			data.addLocalCoins(2);
+		}
+
+		// Mini-Reaper removes a random member of the chosen active roster before the night starts.
+		int reaperKills = data.ownsStoryUpgrade("mini_reaper_1") ? 2
+				: data.ownsStoryUpgrade("mini_reaper") ? 1 : 0;
+		if (reaperKills > 0) {
+			List<String> targets = new ArrayList<>(data.getActiveAnimatronics());
+			Collections.shuffle(targets);
+			for (int i = 0; i < Math.min(reaperKills, targets.size()); i++) {
+				data.removeActiveAnimatronic(targets.get(i));
+			}
+			if (data.getActiveAnimatronics().isEmpty()) {
+				throw new IllegalStateException("Мини-жнец удалил всех активных аниматроников; ночь не может начаться.");
+			}
+		}
 
 		return NightManager.start(player.serverLevel(), player, guardPost, data.getActiveAnimatronics());
 	}
