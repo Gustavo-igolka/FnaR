@@ -74,7 +74,6 @@ public final class NightManager {
 	private static boolean quarantineLocked = false;
 	private static int laserDoorsTicks = 0;
 	private static int vannyMaskTicks = 0;
-	private static int storyItemTicks = 0;
 	private static double power = 100.0;
 	private static int nightTicks = 0;
 	private static ArmorStand cameraAnchor;
@@ -221,7 +220,6 @@ public final class NightManager {
 		nightTicks = 0;
 		laserDoorsTicks = 0;
 		vannyMaskTicks = 0;
-		storyItemTicks = 0;
 		PlayerActionTracker.reset();
 		goldenFreddyTicks = 0;
 		endoRollTicks = 0;
@@ -295,7 +293,6 @@ public final class NightManager {
 		quarantineLocked = false;
 		laserDoorsTicks = 0;
 		vannyMaskTicks = 0;
-		storyItemTicks = 0;
 		PlayerActionTracker.reset();
 		SharedMechanics.reset();
 	}
@@ -908,10 +905,8 @@ public final class NightManager {
 				return;
 			}
 			nightTicks++;
-			if (storyRoster != null && ++storyItemTicks >= 60) {
-				StoryModeData.get(server).incrementGoldenCupcakeValues();
-				storyItemTicks = 0;
-			}
+
+			if (storyRoster != null) StoryModeData.get(server).tickLocalItems();
 			if (vannyMaskTicks > 0 && --vannyMaskTicks == 0) {
 				ServerPlayNetworking.send(guard, new VannyMaskPayload(false));
 				guard.displayClientMessage(Component.literal("§7Маска V.A.N.N.Y закончила действие."), true);
