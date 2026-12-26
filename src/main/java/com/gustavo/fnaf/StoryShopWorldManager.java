@@ -5,6 +5,8 @@ import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /** Physical routing for the Story Mode three-door hub and individual vendor rooms. */
 public final class StoryShopWorldManager {
@@ -17,8 +19,16 @@ public final class StoryShopWorldManager {
 	}
 
 	public static void setDoor(ServerPlayer player, int slot) {
+		HitResult target = player.pick(8.0D, 0.0F, false);
+		if (!(target instanceof BlockHitResult blockHit) || target.getType() != HitResult.Type.BLOCK)
+			throw new IllegalStateException("Посмотри прямо на блок двери с расстояния до 8 блоков.");
 		FnafData data = FnafData.get(player.getServer());
-		data.storyShopDoors[slot - 1] = player.blockPosition();
+		BlockPos selected = blockHit.getBlockPos();
+		for (int i = 0; i < data.storyShopDoors.length; i++) {
+			if (i != slot - 1 && selected.equals(data.storyShopDoors[i]))
+				throw new IllegalStateException("Этот блок уже назначен двери №" + (i + 1) + ".");
+		}
+		data.storyShopDoors[slot - 1] = selected;
 		data.setDirty();
 	}
 
