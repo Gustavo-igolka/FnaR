@@ -122,13 +122,7 @@ public final class StoryShopWorldManager {
 				+ ". Используй /fnaf story locations room " + vendor + " exit.");
 		StoryShopManager.leave(player.getServer());
 		teleport(player, exit);
-		StoryShopUiManager.openGuardSelection(player);
-	}
-
-	public static void selectGuard(ServerPlayer player, String guard) {
-		StoryModeData data = StoryModeData.get(player.getServer());
-		if (!data.setGuardForNight(guard)) throw new IllegalStateException("Этот охранник недоступен для текущего выбора.");
-		player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Охранник на ночь выбран: " + guard + "."));
+		StoryShopUiManager.openCandidateSelection(player);
 	}
 
 	public static List<String> unlockedGuards(ServerPlayer player) {
