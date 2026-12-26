@@ -20,19 +20,7 @@ public final class StoryShopUiManager {
 		send(player, "menu", "", "");
 	}
 
-	public static void openGuardSelection(ServerPlayer player) {
-		StoryModeData data = StoryModeData.get(player.getServer());
-		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION)
-			throw new IllegalStateException("Сейчас нельзя выбирать охранника.");
-		List<String> guards = StoryShopWorldManager.unlockedGuards(player).stream()
-				.map(id -> id + " — " + id.replace('_', ' '))
-				.toList();
-		ServerPlayNetworking.send(player, new StoryShopStatePayload("guard_select", "",
-				String.join("\n", guards), "", "Выбери охранника для этой ночи.",
-				String.format(java.util.Locale.ROOT, "%.1f ГМ", data.getGlobalCoins())));
-	}
-
-	private static void openCandidateSelection(ServerPlayer player) {
+	public static void openCandidateSelection(ServerPlayer player) {
 		StoryModeData data = StoryModeData.get(player.getServer());
 		if (data.getCurrentCandidates().isEmpty()) StoryModeManager.generateCandidates(player.getServer());
 		sendCandidateSelection(player, "");
@@ -56,12 +44,6 @@ public final class StoryShopUiManager {
 	public static void handle(ServerPlayer player, String action, String item) {
 		try {
 			StoryModeData data = StoryModeData.get(player.getServer());
-			if ("guard".equals(action) && data.isRunActive()
-					&& data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
-				StoryShopWorldManager.selectGuard(player, item);
-				openCandidateSelection(player);
-				return;
-			}
 			if ("candidate".equals(action) && data.isRunActive()
 					&& data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
 				boolean changed = StoryModeManager.toggleCandidate(player.getServer(), item);
@@ -99,8 +81,7 @@ public final class StoryShopUiManager {
 		} catch (IllegalStateException ex) {
 			StoryModeData data = StoryModeData.get(player.getServer());
 			if (data.isRunActive() && data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
-				if (!data.getCurrentCandidates().isEmpty()) sendCandidateSelection(player, ex.getMessage());
-				else openGuardSelection(player);
+				sendCandidateSelection(player, ex.getMessage());
 			} else {
 				send(player, "menu", "", ex.getMessage());
 			}
