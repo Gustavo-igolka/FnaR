@@ -15,6 +15,8 @@ import com.gustavo.fnaf.net.MinigameEventPayload;
 import com.gustavo.fnaf.net.MinigameUnlockPayload;
 import com.gustavo.fnaf.net.SudokuBoardPayload;
 import com.gustavo.fnaf.net.SudokuSubmitPayload;
+import com.gustavo.fnaf.net.StoryShopActionPayload;
+import com.gustavo.fnaf.net.StoryShopStatePayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -84,6 +86,8 @@ public class FnaRClient implements ClientModInitializer {
 	private static int ventLureCell = -1;
 	private static InputConstants.Key originalInventoryKey;
 	private static InputConstants.Key originalDropKey;
+	private static String shopView = "closed", shopVendor = "", shopItems = "", shopDialogue = "", shopMessage = "", shopBalance = "";
+	private static int shopScroll = 0;
 
 	@Override
 	public void onInitializeClient() {
@@ -116,6 +120,21 @@ public class FnaRClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(MinigameUnlockPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
 			unlockedMinigameMask = payload.unlockedMask();
 			cupcakeExploded = (unlockedMinigameMask & (1 << 8)) != 0;
+		}));
+
+		ClientPlayNetworking.registerGlobalReceiver(StoryShopStatePayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
+			shopView = payload.view();
+			shopVendor = payload.vendor();
+			shopItems = payload.items();
+			shopDialogue = payload.dialogue();
+			shopMessage = payload.message();
+			shopBalance = payload.balance();
+			shopScroll = 0;
+			if ("closed".equals(shopView)) {
+				if (ctx.client().screen instanceof StoryShopScreen) ctx.client().setScreen(null);
+			} else if (!(ctx.client().screen instanceof StoryShopScreen)) {
+				ctx.client().setScreen(new StoryShopScreen());
+			}
 		}));
 
 		ClientPlayNetworking.registerGlobalReceiver(SudokuBoardPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
@@ -952,6 +971,121 @@ public class FnaRClient implements ClientModInitializer {
 		public void onClose() {
 			// Закрытие из кода (например, конец ночи) не должно отправлять серверное переключение.
 			tabletOpen = false;
+		}
+	}
+
+	private static final class StoryShopScreen extends Screen {
+		private StoryShopScreen() { super(Component.literal("Story Mode Shop")); }
+		@Override public boolean isPauseScreen() { return false; }
+
+		@Override
+		public void render(GuiGraphics gui, int mouseX, int mouseY, float delta) {
+			gui.fill(0, 0, width, height, 0xD9000000);
+			int leftX = 18, leftY = height / 2 - 82, leftW = Math.min(190, width / 2 - 24), panelH = 164;
+			int rightX = leftX + leftW + 12, rightW = width - rightX - 18;
+			gui.fill(leftX, leftY, leftX + leftW, leftY + panelH, 0xEF101A23);
+			gui.fill(leftX, leftY, leftX + leftW, leftY + 3, 0xFF55B9D7);
+			gui.drawString(font, "МАГАЗИН", leftX + 10, leftY + 10, 0xFFFFFFFF, false);
+			gui.drawString(font, shopBalance, leftX + 10, leftY + 25, 0xFF80D8A7, false);
+			gui.fill(rightX, leftY, rightX + rightW, leftY + panelH, 0xEF17232C);
+			gui.fill(rightX, leftY, rightX + rightW, leftY + 3, 0xFFB88B54);
+			String vendorName = shopVendor.replace('_', ' ').toUpperCase(java.util.Locale.ROOT);
+			gui.drawCenteredString(font, vendorName, rightX + rightW / 2, leftY + 10, 0xFFFFD79A);
+			// Temporary portrait panel: the dedicated 3D seller models are a separate asset task.
+			int portraitX = rightX + rightW / 2 - 19;
+			gui.fill(portraitX + 10, leftY + 34, portraitX + 28, leftY + 52, 0xFFB88B54);
+			gui.fill(portraitX + 4, leftY + 54, portraitX + 34, leftY + 105, 0xFF354D5B);
+			gui.fill(portraitX, leftY + 64, portraitX + 4, leftY + 94, 0xFF354D5B);
+			gui.fill(portraitX + 34, leftY + 64, portraitX + 38, leftY + 94, 0xFF354D5B);
+			if ("menu".equals(shopView)) {
+				drawShopButton(gui, leftX + 10, leftY + 52, leftW - 20, "МАГАЗИН", mouseX, mouseY);
+				drawShopButton(gui, leftX + 10, leftY + 84, leftW - 20, "ПОГОВОРИТЬ", mouseX, mouseY);
+				drawShopButton(gui, leftX + 10, leftY + 116, leftW - 20, "УЙТИ", mouseX, mouseY);
+				gui.drawCenteredString(font, "Выбери действие", rightX + rightW / 2, leftY + 130, 0xFFB8D7E5);
+			} else if ("catalog".equals(shopView)) {
+				drawShopButton(gui, leftX + 8, leftY + 40, leftW - 16, "← НАЗАД", mouseX, mouseY);
+				String[] rows = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
+				int rowY = leftY + 62;
+				for (int i = shopScroll; i < Math.min(rows.length, shopScroll + 5); i++) {
+					int y = rowY + (i - shopScroll) * 18;
+					boolean hover = mouseX >= leftX + 8 && mouseX <= leftX + leftW - 8 && mouseY >= y && mouseY < y + 16;
+					gui.fill(leftX + 8, y, leftX + leftW - 8, y + 16, hover ? 0xFF356477 : 0xFF263B48);
+					String[] parts = rows[i].split(" — ", 2);
+					String label = parts[0] + (parts.length > 1 ? "  " + parts[1] : "");
+					gui.drawString(font, font.plainSubstrByWidth(label, leftW - 26), leftX + 13, y + 4, 0xFFFFFFFF, false);
+				}
+				if (rows.length > 5) gui.drawString(font, "Колесо — прокрутка", leftX + 10, leftY + 153, 0xFF9FB5C0, false);
+				int hovered = shopHoveredRow(mouseX, mouseY, leftX, leftY, leftW, rows.length);
+				if (hovered >= 0) {
+					gui.drawCenteredString(font, "ИНФОРМАЦИЯ О ТОВАРЕ", rightX + rightW / 2, leftY + 122, 0xFF80D8A7);
+					int ty = leftY + 136;
+					for (var line : font.split(Component.literal(rows[hovered]), rightW - 16)) {
+						gui.drawString(font, line, rightX + 8, ty, 0xFFE7EEF2, false); ty += 10;
+						if (ty > leftY + panelH - 8) break;
+					}
+				} else gui.drawCenteredString(font, "Наведи на товар, чтобы увидеть свойства", rightX + rightW / 2, leftY + 130, 0xFFB8D7E5);
+			} else if ("talk".equals(shopView)) {
+				drawShopButton(gui, leftX + 8, leftY + 40, leftW - 16, "← НАЗАД", mouseX, mouseY);
+				int ty = leftY + 42;
+				for (var line : font.split(Component.literal(shopDialogue), rightW - 18)) {
+					gui.drawString(font, line, rightX + 9, ty, 0xFFE7EEF2, false); ty += 11;
+				}
+			}
+			if (!shopMessage.isEmpty()) gui.drawCenteredString(font, font.plainSubstrByWidth(shopMessage, width - 24), width / 2, height - 18, 0xFFFFD18A);
+		}
+
+		private int shopHoveredRow(double mx, double my, int x, int y, int w, int count) {
+			if (mx < x + 8 || mx > x + w - 8 || my < y + 62 || my >= y + 152) return -1;
+			int index = shopScroll + (int)(my - (y + 62)) / 18;
+			return index < count && index < shopScroll + 5 ? index : -1;
+		}
+
+		private void drawShopButton(GuiGraphics gui, int x, int y, int w, String label, int mx, int my) {
+			boolean hover = mx >= x && mx <= x + w && my >= y && my <= y + 26;
+			gui.fill(x, y, x + w, y + 26, hover ? 0xFF397B91 : 0xFF263B48);
+			gui.drawCenteredString(font, label, x + w / 2, y + 9, 0xFFFFFFFF);
+		}
+
+		@Override
+		public boolean mouseClicked(double mx, double my, int button) {
+			if (button != 0) return true;
+			int leftX = 18, leftY = height / 2 - 82, leftW = Math.min(190, width / 2 - 24);
+			if ("menu".equals(shopView)) {
+				if (mx >= leftX + 10 && mx <= leftX + leftW - 10) {
+					if (my >= leftY + 52 && my <= leftY + 78) ClientPlayNetworking.send(new StoryShopActionPayload("catalog", ""));
+					else if (my >= leftY + 84 && my <= leftY + 110) ClientPlayNetworking.send(new StoryShopActionPayload("talk", ""));
+					else if (my >= leftY + 116 && my <= leftY + 142) ClientPlayNetworking.send(new StoryShopActionPayload("leave", ""));
+				}
+			} else if ("catalog".equals(shopView)) {
+				if (my >= leftY + 40 && my <= leftY + 66) { ClientPlayNetworking.send(new StoryShopActionPayload("menu", "")); return true; }
+				String[] rows = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
+				int index = shopHoveredRow(mx, my, leftX, leftY, leftW, rows.length);
+				if (index >= 0) {
+					String id = rows[index].split(" — ", 2)[0].trim();
+					ClientPlayNetworking.send(new StoryShopActionPayload("buy", id));
+				}
+			} else if ("talk".equals(shopView) && my >= leftY + 40 && my <= leftY + 66) {
+				ClientPlayNetworking.send(new StoryShopActionPayload("menu", ""));
+			}
+			return true;
+		}
+
+		@Override
+		public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+			if ("catalog".equals(shopView)) {
+				int count = shopItems.isEmpty() ? 0 : shopItems.split("\\n").length;
+				shopScroll = Math.max(0, Math.min(Math.max(0, count - 5), shopScroll + (vertical < 0 ? 1 : -1)));
+			}
+			return true;
+		}
+
+		@Override
+		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+				if (!"menu".equals(shopView)) ClientPlayNetworking.send(new StoryShopActionPayload("menu", ""));
+				return true;
+			}
+			return super.keyPressed(keyCode, scanCode, modifiers);
 		}
 	}
 
