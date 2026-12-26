@@ -64,6 +64,10 @@ public final class FnafCommands {
 						.then(Commands.literal("confirm").executes(c -> storyConfirm(c.getSource())))
 						.then(Commands.literal("night").executes(c -> storyNight(c.getSource())))
 						.then(Commands.literal("abort").executes(c -> storyAbort(c.getSource()))))
+				.then(Commands.literal("toy-freddy")
+						.then(Commands.literal("set").executes(c -> setToyFreddyArcade(c.getSource())))
+						.then(Commands.literal("clear").executes(c -> clearToyFreddyArcade(c.getSource())))
+						.then(Commands.literal("info").executes(c -> toyFreddyArcadeInfo(c.getSource()))))
 				.then(Commands.literal("debug").executes(c -> debug(c.getSource())))
 				.then(Commands.literal("wand").executes(c -> wand(c.getSource())))
 				.then(Commands.literal("camera")
@@ -330,6 +334,38 @@ public final class FnafCommands {
 		if (NightManager.isRunning()) NightManager.stop();
 		data.endRun();
 		src.sendSuccess(() -> Component.literal("Забег Story Mode сброшен."), true);
+		return 1;
+	}
+
+	private static int setToyFreddyArcade(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer player = src.getPlayerOrException();
+		FnafData data = FnafData.get(src.getServer());
+		data.toyFreddyArcade = player.blockPosition().immutable();
+		data.setDirty();
+		BlockPos point = data.toyFreddyArcade;
+		src.sendSuccess(() -> Component.literal("Точка игрового автомата Toy Freddy установлена: "
+				+ point.getX() + " " + point.getY() + " " + point.getZ()), true);
+		return 1;
+	}
+
+	private static int clearToyFreddyArcade(CommandSourceStack src) {
+		FnafData data = FnafData.get(src.getServer());
+		boolean existed = data.toyFreddyArcade != null;
+		data.toyFreddyArcade = null;
+		data.setDirty();
+		src.sendSuccess(() -> Component.literal(existed ? "Точка игрового автомата Toy Freddy удалена."
+				: "Точка игрового автомата Toy Freddy не была задана."), true);
+		return existed ? 1 : 0;
+	}
+
+	private static int toyFreddyArcadeInfo(CommandSourceStack src) {
+		BlockPos point = FnafData.get(src.getServer()).toyFreddyArcade;
+		if (point == null) {
+			src.sendFailure(Component.literal("Точка игрового автомата Toy Freddy не задана. Встань рядом с автоматом и используй /fnaf toy-freddy set."));
+			return 0;
+		}
+		src.sendSuccess(() -> Component.literal("Точка игрового автомата Toy Freddy: "
+				+ point.getX() + " " + point.getY() + " " + point.getZ()), false);
 		return 1;
 	}
 
