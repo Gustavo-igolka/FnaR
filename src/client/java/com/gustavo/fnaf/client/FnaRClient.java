@@ -556,17 +556,17 @@ public class FnaRClient implements ClientModInitializer {
 			int y = (height - panelH) / 2;
 
 			if (mouseY >= y + 19 && mouseY <= y + 38) {
-				if (mouseX < x + 88) setTabletPage(0);
-				else if (mouseX < x + 180) setTabletPage(1);
-				else setTabletPage(2);
+				if (mouseX < x + 88) setTabletPage(0); else if (mouseX < x + 180) setTabletPage(1); else setTabletPage(2);
 				return true;
 			}
-
 			if (tabletPage == 2) {
-				if (mouseX >= flappyLeft(x) && mouseX <= flappyRight(x, panelW)
-						&& mouseY >= flappyTop(y) && mouseY <= flappyBottom(y, panelH)) {
-					if (!flappyStarted || flappyGameOver) startFlappy(x, y, panelW, panelH);
-					else flappyVelocity = -3.8F;
+				if (mouseY >= y + 42 && mouseY <= y + 62) {
+					int selected = mouseX < x + 89 ? 0 : mouseX < x + 169 ? 1 : 2; setMiniGame(selected); return true;
+				}
+				if (mouseX >= miniBoardLeft(x) && mouseX <= miniBoardRight(x, panelW) && mouseY >= miniBoardTop(y) && mouseY <= miniBoardBottom(y, panelH)) {
+					if (miniGame == 0) { if (!flappyStarted || flappyGameOver) startFlappy(x, y, panelW, panelH); else flappyVelocity = -3.8F; }
+					else if (miniGame == 1) { if (!pizzaStarted || pizzaGameOver) startPizza(); pizzaMouthOpen = true; pizzaMouthX = mouseX; }
+					else if (!snakeStarted || snakeGameOver) startSnake();
 				}
 				return true;
 			}
@@ -589,6 +589,10 @@ public class FnaRClient implements ClientModInitializer {
 
 		@Override
 		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+			if (tabletPage == 2 && miniGame == 2 && snakeStarted && !snakeGameOver && isSnakeHovered()) {
+				if (keyCode == GLFW.GLFW_KEY_A) { turnSnake(false); return true; }
+				if (keyCode == GLFW.GLFW_KEY_D) { turnSnake(true); return true; }
+			}
 			// Клавиши обрабатываются единым tick-обработчиком, чтобы не отправлять
 			// двойные действия и сохранить двери/фонарик при открытом планшете.
 			if (tabletPage == 2 && keyCode == GLFW.GLFW_KEY_SPACE) {
@@ -609,6 +613,19 @@ public class FnaRClient implements ClientModInitializer {
 				return true;
 			}
 			return super.keyPressed(keyCode, scanCode, modifiers);
+		}
+
+		@Override
+		public boolean mouseMoved(double mouseX, double mouseY) {
+			tabletMouseX = (int)mouseX; tabletMouseY = (int)mouseY;
+			if (tabletPage == 2 && miniGame == 1) pizzaMouthX = mouseX;
+			return super.mouseMoved(mouseX, mouseY);
+		}
+
+		@Override
+		public boolean mouseReleased(double mouseX, double mouseY, int button) {
+			if (button == 0) pizzaMouthOpen = false;
+			return super.mouseReleased(mouseX, mouseY, button);
 		}
 
 		@Override
