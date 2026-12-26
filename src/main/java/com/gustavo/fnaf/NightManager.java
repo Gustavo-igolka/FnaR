@@ -478,6 +478,10 @@ public final class NightManager {
 		cupcakeLastClickTick = -1000;
 		cupcakeLastAcceptedClickTick = -1000;
 		cupcakeDestroyed = false;
+		sudokuPuzzle = "";
+		sudokuSolution = "";
+		sudokuStartTick = -1000;
+		sudokuRewarded = false;
 		pizzaScore = 0;
 		pizzaCoinProgress = 0;
 		lastPizzaEventTick = -1000;
@@ -564,6 +568,10 @@ public final class NightManager {
 		quarantineLocked = false;
 		laserDoorsTicks = 0;
 		vannyMaskTicks = 0;
+		sudokuPuzzle = "";
+		sudokuSolution = "";
+		sudokuStartTick = -1000;
+		sudokuRewarded = false;
 		PlayerActionTracker.reset();
 		SharedMechanics.reset();
 	}
