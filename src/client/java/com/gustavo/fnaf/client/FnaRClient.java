@@ -115,6 +115,7 @@ public class FnaRClient implements ClientModInitializer {
 
 	private static void setTabletOpen(boolean open) {
 		if (tabletOpen == open) return;
+		if (!open) resetFlappyAttempt();
 		tabletOpen = open;
 		Minecraft mc = Minecraft.getInstance();
 		if (open) mc.setScreen(new TabletScreen());
@@ -192,8 +193,7 @@ public class FnaRClient implements ClientModInitializer {
 						ClientPlayNetworking.send(new ActionPayload(TABLET_ACTIONS[i]));
 					}
 				} else if (tabletOpen) {
-					tabletPage = i == 1 ? 0 : 1;
-					ClientPlayNetworking.send(new ActionPayload(TABLET_ACTIONS[i]));
+					setTabletPage(i == 1 ? 0 : 1);
 				}
 			}
 			wasTabletKeyDown[i] = down;
@@ -284,8 +284,18 @@ public class FnaRClient implements ClientModInitializer {
 	private static int flappyTop(int y) { return y + 48; }
 	private static int flappyBottom(int y, int h) { return y + h - 28; }
 
+	private static void resetFlappyAttempt() {
+		flappyStarted = false;
+		flappyGameOver = false;
+		flappyPassedObstacle = false;
+		flappyScore = 0;
+		flappyVelocity = 0.0F;
+	}
+
 	private static void setTabletPage(int page) {
-		tabletPage = Math.max(0, Math.min(2, page));
+		int nextPage = Math.max(0, Math.min(2, page));
+		if (tabletPage == 2 && nextPage != 2) resetFlappyAttempt();
+		tabletPage = nextPage;
 		if (tabletPage == 1) ClientPlayNetworking.send(new ActionPayload(9));
 		else ClientPlayNetworking.send(new ActionPayload(8));
 	}
