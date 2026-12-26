@@ -138,7 +138,7 @@ public final class NightManager {
 				lastPizzaEventTick = nightTicks;
 				return;
 			}
-			if (event != 1 || nightTicks - lastPizzaEventTick < 40) return;
+			if (event != 1 || nightTicks - lastPizzaEventTick < 18) return;
 			lastPizzaEventTick = nightTicks;
 			int points = pizzaScore >= 50 ? 2 : 1;
 			pizzaScore += points;
