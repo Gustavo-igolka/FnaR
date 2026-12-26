@@ -589,8 +589,7 @@ public class FnaRClient implements ClientModInitializer {
 		gui.fill(cx - 20, cy - 3, cx + 20, cy + 9, 0xFFFFB7D0);
 		gui.fill(cx - 8, cy - 10, cx + 8, cy - 2, 0xFFFFE6A6);
 		gui.fill(cx - 2, cy - 17, cx + 3, cy - 9, 0xFF55DDAA);
-		if ((cupcakeClicks / 3) > 0) gui.drawCenteredString(Minecraft.getInstance().font, "Заработано: " + (cupcakeClicks / 3) + " ЛМ", x + w / 2, bottom - 25, 0xFF55DDAA);
-		else gui.drawCenteredString(Minecraft.getInstance().font, "Каждые 3 клика дают 1 ЛМ", x + w / 2, bottom - 25, 0xFFB8D7E5);
+		gui.drawCenteredString(Minecraft.getInstance().font, "До следующей ЛМ: " + (3 - cupcakeClicks % 3) + " клика", x + w / 2, bottom - 25, 0xFF55DDAA);
 		if (cupcakeExploded) {
 			gui.fill(left + 8, top + 25, right - 8, bottom - 10, 0xD9000000);
 			gui.drawCenteredString(Minecraft.getInstance().font, "БУМ! КЕКС УНИЧТОЖЕН", x + w / 2, top + 62, 0xFFFF7777);
@@ -766,7 +765,11 @@ public class FnaRClient implements ClientModInitializer {
 					return true;
 				}
 				if (mouseX >= miniBoardLeft(x) && mouseX <= miniBoardRight(x, panelW) && mouseY >= miniBoardTop(y) && mouseY <= miniBoardBottom(y, panelH)) {
-					if (miniGame == 4) { clickCupcake(); return true; }
+					if (miniGame == 4) {
+						int cupcakeX = x + panelW / 2, cupcakeY = miniBoardTop(y) + 83;
+						if (mouseX >= cupcakeX - 32 && mouseX <= cupcakeX + 32 && mouseY >= cupcakeY - 18 && mouseY <= cupcakeY + 40) clickCupcake();
+						return true;
+					}
 					if (miniGame == 0) { if (!flappyStarted || flappyGameOver) startFlappy(x, y, panelW, panelH); else flappyVelocity = -3.8F; }
 					else if (miniGame == 1) { if (!pizzaStarted || pizzaGameOver) startPizza(); pizzaMouthOpen = true; pizzaMouthX = mouseX; }
 					else if (!snakeStarted || snakeGameOver) startSnake();
