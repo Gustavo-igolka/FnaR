@@ -31,7 +31,7 @@ public final class StoryShopUiManager {
 			switch (action) {
 				case "menu" -> send(player, "menu", "", "");
 				case "catalog" -> send(player, "catalog", "", "");
-				case "talk" -> send(player, "talk", "", dialogue(data.getSelectedShop()));
+				case "talk" -> send(player, "talk", dialogue(data.getSelectedShop()), "");
 				case "buy" -> {
 					double cost = StoryShopManager.buy(player.getServer(), item);
 					send(player, "catalog", "", "Покупка совершена за "
