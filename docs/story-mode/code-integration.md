@@ -32,7 +32,7 @@
 Все точки сохраняются в FnafData и переживают перезапуск мира. Администратор настраивает их командами, стоя в нужном месте:
 
 - /fnaf story locations hub — точка появления в хабе перед тремя дверями.
-- /fnaf story locations door 1, door 2, door 3 — привязать блок под игроком к одной из трёх дверей.
+- /fnaf story locations door 1, door 2, door 3 — навести прицел на блок двери и привязать его к одному из трёх слотов.
 - /fnaf story locations room <vendor> entry — точка входа в комнату продавца.
 - /fnaf story locations room <vendor> exit — точка выхода из комнаты продавца; её следует расположить в чёрной комнате.
 - /fnaf story locations info — показать сохранённые координаты.
