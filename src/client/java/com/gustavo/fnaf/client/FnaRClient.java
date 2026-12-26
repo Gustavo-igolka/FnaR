@@ -12,6 +12,7 @@ import com.gustavo.fnaf.net.VentLurePlacePayload;
 import com.gustavo.fnaf.net.VannyMaskPayload;
 import com.gustavo.fnaf.net.FlappyPointPayload;
 import com.gustavo.fnaf.net.MinigameEventPayload;
+import com.gustavo.fnaf.net.MinigameUnlockPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -54,6 +55,12 @@ public class FnaRClient implements ClientModInitializer {
 	private static float flappyGapCenter = 0.0F;
 	private static int flappyScore = 0;
 	private static int miniGame = 0;
+	private static int unlockedMinigameMask = 7;
+	private static boolean minesweeperStarted = false, minesweeperGameOver = false, minesweeperWon = false;
+	private static final boolean[] minesweeperMines = new boolean[49];
+	private static final boolean[] minesweeperRevealed = new boolean[49];
+	private static final boolean[] minesweeperFlags = new boolean[49];
+	private static int minesweeperRevealedSafe = 0;
 	private static boolean pizzaStarted = false, pizzaGameOver = false, pizzaMouthOpen = false;
 	private static int pizzaScore = 0, pizzaSpawnTicks = 0;
 	private static final java.util.ArrayList<PizzaItem> pizzaItems = new java.util.ArrayList<>();
@@ -95,6 +102,10 @@ public class FnaRClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(VannyMaskPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
 			vannyMask = payload.active();
+		}));
+
+		ClientPlayNetworking.registerGlobalReceiver(MinigameUnlockPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
+			unlockedMinigameMask = payload.unlockedMask();
 		}));
 
 		ClientPlayNetworking.registerGlobalReceiver(VentMapPayload.TYPE, (payload, ctx) -> {
@@ -294,7 +305,8 @@ public class FnaRClient implements ClientModInitializer {
 			renderMiniGameTabs(gui, x, y, panelW, mouseX, mouseY);
 			if (miniGame == 0) renderFlappy(gui, x, y, panelW, panelH);
 			else if (miniGame == 1) renderPizza(gui, x, y, panelW, panelH);
-			else renderSnake(gui, x, y, panelW, panelH);
+			else if (miniGame == 2) renderSnake(gui, x, y, panelW, panelH);
+			else renderMinesweeper(gui, x, y, panelW, panelH, mouseX, mouseY);
 		}
 	}
 
@@ -408,9 +420,127 @@ public class FnaRClient implements ClientModInitializer {
 		if (snakeGameOver) { gui.fill(bx + 12, by + 28, bx + 148, by + 62, 0xD9000000); gui.drawCenteredString(Minecraft.getInstance().font, "ПОПЫТКА ОКОНЧЕНА", x + w / 2, by + 34, 0xFFFF7777); gui.drawCenteredString(Minecraft.getInstance().font, "ЛКМ — начать заново", x + w / 2, by + 48, 0xFFFFFFFF); }
 	}
 
+	private static final int MINESWEEPER_CELL = 12;
+	private static final int MINESWEEPER_GAP = 2;
+	private static int minesweeperBoardX(int x, int w) { return x + (w - 96) / 2; }
+	private static int minesweeperBoardY(int y) { return y + 80; }
+
+	private static void resetMinesweeperAttempt() {
+		minesweeperStarted = false;
+		minesweeperGameOver = false;
+		minesweeperWon = false;
+		minesweeperRevealedSafe = 0;
+		java.util.Arrays.fill(minesweeperMines, false);
+		java.util.Arrays.fill(minesweeperRevealed, false);
+		java.util.Arrays.fill(minesweeperFlags, false);
+		ClientPlayNetworking.send(new MinigameEventPayload(3, 0));
+	}
+
+	private static void startMinesweeper() {
+		resetMinesweeperAttempt();
+		minesweeperStarted = true;
+		java.util.ArrayList<Integer> positions = new java.util.ArrayList<>();
+		for (int i = 0; i < 49; i++) positions.add(i);
+		java.util.Collections.shuffle(positions);
+		for (int i = 0; i < 9; i++) minesweeperMines[positions.get(i)] = true;
+	}
+
+	private static int minesweeperAdjacentMines(int cell) {
+		int x = cell % 7, y = cell / 7, count = 0;
+		for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+			int nx = x + dx, ny = y + dy;
+			if ((dx != 0 || dy != 0) && nx >= 0 && nx < 7 && ny >= 0 && ny < 7 && minesweeperMines[ny * 7 + nx]) count++;
+		}
+		return count;
+	}
+
+	private static void revealMinesweeperCell(int cell) {
+		if (minesweeperRevealed[cell] || minesweeperFlags[cell] || minesweeperGameOver) return;
+		if (minesweeperMines[cell]) {
+			minesweeperGameOver = true;
+			for (int i = 0; i < 49; i++) if (minesweeperMines[i]) minesweeperRevealed[i] = true;
+			return;
+		}
+		java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+		queue.add(cell);
+		while (!queue.isEmpty()) {
+			int current = queue.removeFirst();
+			if (minesweeperRevealed[current] || minesweeperFlags[current] || minesweeperMines[current]) continue;
+			minesweeperRevealed[current] = true;
+			minesweeperRevealedSafe++;
+			if (minesweeperAdjacentMines(current) != 0) continue;
+			int x = current % 7, y = current / 7;
+			for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+				int nx = x + dx, ny = y + dy;
+				if (nx >= 0 && nx < 7 && ny >= 0 && ny < 7) {
+					int next = ny * 7 + nx;
+					if (!minesweeperRevealed[next] && !minesweeperFlags[next] && !minesweeperMines[next]) queue.addLast(next);
+				}
+			}
+		}
+		if (minesweeperRevealedSafe >= 40) {
+			minesweeperWon = true;
+			minesweeperGameOver = true;
+			ClientPlayNetworking.send(new MinigameEventPayload(3, 4));
+		}
+	}
+
+	private static void clickMinesweeper(double mouseX, double mouseY, boolean flag) {
+		if ((unlockedMinigameMask & (1 << 3)) == 0) return;
+		int bx = minesweeperBoardX(12, Math.min(260, Minecraft.getInstance().getWindow().getGuiScaledWidth() - 24));
+		int by = minesweeperBoardY((Minecraft.getInstance().getWindow().getGuiScaledHeight() - Math.min(210, Minecraft.getInstance().getWindow().getGuiScaledHeight() - 24)) / 2);
+		int col = (int)(mouseX - bx) / (MINESWEEPER_CELL + MINESWEEPER_GAP);
+		int row = (int)(mouseY - by) / (MINESWEEPER_CELL + MINESWEEPER_GAP);
+		if (col < 0 || col >= 7 || row < 0 || row >= 7) return;
+		int localX = (int)(mouseX - bx) % (MINESWEEPER_CELL + MINESWEEPER_GAP);
+		int localY = (int)(mouseY - by) % (MINESWEEPER_CELL + MINESWEEPER_GAP);
+		if (localX >= MINESWEEPER_CELL || localY >= MINESWEEPER_CELL) return;
+		if (!minesweeperStarted || minesweeperGameOver) startMinesweeper();
+		int cell = row * 7 + col;
+		if (flag) {
+			if (!minesweeperRevealed[cell]) minesweeperFlags[cell] = !minesweeperFlags[cell];
+		} else revealMinesweeperCell(cell);
+	}
+
+	private static void renderMinesweeper(GuiGraphics gui, int x, int y, int w, int h, int mouseX, int mouseY) {
+		if ((unlockedMinigameMask & (1 << 3)) == 0) {
+			gui.drawCenteredString(Minecraft.getInstance().font, "САПЁР ЗАКРЫТ", x + w / 2, y + 102, 0xFFFFC45C);
+			gui.drawCenteredString(Minecraft.getInstance().font, "Открой игру у Rockstar Bonnie", x + w / 2, y + 120, 0xFFFFFFFF);
+			return;
+		}
+		gui.drawString(Minecraft.getInstance().font, "Поле 7×7 • мин: 9 • ЛКМ открыть / ПКМ флаг", x + 8, y + 67, 0xFFB8D7E5, false);
+		int bx = minesweeperBoardX(x, w), by = minesweeperBoardY(y);
+		for (int i = 0; i < 49; i++) {
+			int col = i % 7, row = i / 7;
+			int cx = bx + col * (MINESWEEPER_CELL + MINESWEEPER_GAP);
+			int cy = by + row * (MINESWEEPER_CELL + MINESWEEPER_GAP);
+			boolean hover = mouseX >= cx && mouseX < cx + MINESWEEPER_CELL && mouseY >= cy && mouseY < cy + MINESWEEPER_CELL;
+			int fill = minesweeperRevealed[i] ? 0xFF53636A : minesweeperFlags[i] ? 0xFF8A6532 : hover ? 0xFF397B91 : 0xFF263B48;
+			gui.fill(cx, cy, cx + MINESWEEPER_CELL, cy + MINESWEEPER_CELL, fill);
+			if (minesweeperRevealed[i] && minesweeperMines[i]) {
+				gui.drawCenteredString(Minecraft.getInstance().font, "*", cx + 6, cy + 2, 0xFFFF6262);
+			} else if (minesweeperFlags[i] && !minesweeperRevealed[i]) {
+				gui.drawCenteredString(Minecraft.getInstance().font, "F", cx + 6, cy + 2, 0xFFFFD45C);
+			} else if (minesweeperRevealed[i]) {
+				int count = minesweeperAdjacentMines(i);
+				if (count > 0) gui.drawCenteredString(Minecraft.getInstance().font, Integer.toString(count), cx + 6, cy + 2, 0xFFFFFFFF);
+			}
+		}
+		if (!minesweeperStarted) gui.drawCenteredString(Minecraft.getInstance().font, "Нажми на клетку, чтобы начать", x + w / 2, y + 190, 0xFFFFFFFF);
+		else if (minesweeperWon) gui.drawCenteredString(Minecraft.getInstance().font, "ПОБЕДА! +20 ЛМ", x + w / 2, y + 190, 0xFF55DDAA);
+		else if (minesweeperGameOver) gui.drawCenteredString(Minecraft.getInstance().font, "МИНА! Нажми клетку для новой попытки", x + w / 2, y + 190, 0xFFFF7777);
+		else gui.drawCenteredString(Minecraft.getInstance().font, "Открыто безопасных клеток: " + minesweeperRevealedSafe + " / 40", x + w / 2, y + 190, 0xFFB8D7E5);
+	}
+
 	private static void renderMiniGameTabs(GuiGraphics gui, int x, int y, int w, int mouseX, int mouseY) {
-		String[] labels = {"ШАРИК", "ПИЦЦА", "ЗМЕЙКА"};
-		for (int i = 0; i < 3; i++) { int bx = x + 9 + i * 80; boolean hover = mouseX >= bx && mouseX < bx + 76 && mouseY >= y + 42 && mouseY < y + 62; int color = miniGame == i ? 0xFF397B91 : hover ? 0xFF304B5B : 0xFF263B48; gui.fill(bx, y + 42, bx + 76, y + 62, color); gui.drawCenteredString(Minecraft.getInstance().font, labels[i], bx + 38, y + 48, 0xFFFFFFFF); }
+		String[] labels = {"ШАРИК", "ПИЦЦА", "ЗМЕЙКА", "САПЁР"};
+		for (int i = 0; i < 4; i++) {
+			int bx = x + 5 + i * 62;
+			boolean hover = mouseX >= bx && mouseX < bx + 58 && mouseY >= y + 42 && mouseY < y + 62;
+			int color = miniGame == i ? 0xFF397B91 : hover ? 0xFF304B5B : 0xFF263B48;
+			gui.fill(bx, y + 42, bx + 58, y + 62, color);
+			gui.drawCenteredString(Minecraft.getInstance().font, labels[i], bx + 29, y + 48, 0xFFFFFFFF);
+		}
 	}
 
 	private static int flappyLeft(int x) { return x + 10; }
@@ -429,7 +559,8 @@ public class FnaRClient implements ClientModInitializer {
 	private static void resetCurrentMinigame() {
 		if (miniGame == 0) resetFlappyAttempt();
 		else if (miniGame == 1) { resetPizzaAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(1, 0)); }
-		else { resetSnakeAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(2, 0)); }
+		else if (miniGame == 2) { resetSnakeAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(2, 0)); }
+		else resetMinesweeperAttempt();
 	}
 
 	private static void setMiniGame(int game) {
@@ -556,7 +687,7 @@ public class FnaRClient implements ClientModInitializer {
 
 		@Override
 		public boolean mouseClicked(double mouseX, double mouseY, int button) {
-			if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+			if (button != 0 && !(tabletPage == 2 && miniGame == 3 && button == 1)) return super.mouseClicked(mouseX, mouseY, button);
 			int panelW = Math.min(260, width - 24);
 			int panelH = Math.min(210, height - 24);
 			int x = 12;
@@ -567,8 +698,14 @@ public class FnaRClient implements ClientModInitializer {
 				return true;
 			}
 			if (tabletPage == 2) {
-				if (mouseY >= y + 42 && mouseY <= y + 62) {
-					int selected = mouseX < x + 89 ? 0 : mouseX < x + 169 ? 1 : 2; setMiniGame(selected); return true;
+				if (mouseY >= y + 42 && mouseY <= y + 62 && mouseX >= x + 5 && mouseX < x + 253) {
+					int selected = Math.min(3, (int)(mouseX - (x + 5)) / 62); setMiniGame(selected); return true;
+				}
+				if (miniGame == 3 && mouseX >= minesweeperBoardX(x, panelW)
+						&& mouseX < minesweeperBoardX(x, panelW) + 96
+						&& mouseY >= minesweeperBoardY(y) && mouseY < minesweeperBoardY(y) + 96) {
+					clickMinesweeper(mouseX, mouseY, button == 1);
+					return true;
 				}
 				if (mouseX >= miniBoardLeft(x) && mouseX <= miniBoardRight(x, panelW) && mouseY >= miniBoardTop(y) && mouseY <= miniBoardBottom(y, panelH)) {
 					if (miniGame == 0) { if (!flappyStarted || flappyGameOver) startFlappy(x, y, panelW, panelH); else flappyVelocity = -3.8F; }
