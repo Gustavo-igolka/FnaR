@@ -181,7 +181,6 @@ public class FnaRClient implements ClientModInitializer {
 	private static void tick(Minecraft mc) {
 		// Планшетный Screen должен оставаться активным, но не блокировать игровые клавиши
 		// охранника и обновление точки обзора камеры.
-		if (guard && mc.player != null && cupcakeStarted && !cupcakeExploded) tickCupcake();
 		if (!guard || mc.player == null || (mc.screen != null && !(mc.screen instanceof TabletScreen))) {
 			java.util.Arrays.fill(wasDown, false);
 			java.util.Arrays.fill(wasCameraKeyDown, false);
@@ -193,6 +192,7 @@ public class FnaRClient implements ClientModInitializer {
 			if (camera != null && mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
 		}
 		if (tabletOpen && tabletPage == 2) {
+			if (cupcakeStarted && !cupcakeExploded) tickCupcake();
 			if (miniGame == 0 && flappyStarted && !flappyGameOver) tickFlappy(mc);
 			else if (miniGame == 1 && pizzaStarted && !pizzaGameOver) tickPizza();
 			else if (miniGame == 2 && snakeStarted && !snakeGameOver) tickSnake();
