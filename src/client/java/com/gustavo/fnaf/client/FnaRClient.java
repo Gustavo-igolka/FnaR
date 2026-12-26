@@ -436,15 +436,23 @@ public class FnaRClient implements ClientModInitializer {
 		if (miniGame == game) return;
 		resetCurrentMinigame();
 		miniGame = game;
+		ClientPlayNetworking.send(new MinigameEventPayload(game, 3));
 	}
 
 	private static void setTabletPage(int page) {
 		int nextPage = Math.max(0, Math.min(2, page));
+		boolean enteringMinigames = tabletPage != 2 && nextPage == 2;
 		if (tabletPage == 2 && nextPage != 2) resetCurrentMinigame();
 		tabletPage = nextPage;
 		if (tabletPage == 1) ClientPlayNetworking.send(new ActionPayload(9));
-		else if (tabletPage == 2) ClientPlayNetworking.send(new ActionPayload(10));
-		else ClientPlayNetworking.send(new ActionPayload(8));
+		else if (tabletPage == 2) {
+			ClientPlayNetworking.send(new ActionPayload(10));
+			if (enteringMinigames) {
+				if (miniGame != 0) { resetPizzaAttempt(); resetSnakeAttempt(); }
+				miniGame = 0;
+				ClientPlayNetworking.send(new MinigameEventPayload(0, 3));
+			}
+		} else ClientPlayNetworking.send(new ActionPayload(8));
 	}
 
 	private static void startFlappy(int x, int y, int w, int h) {
@@ -594,7 +602,7 @@ public class FnaRClient implements ClientModInitializer {
 			}
 			// Клавиши обрабатываются единым tick-обработчиком, чтобы не отправлять
 			// двойные действия и сохранить двери/фонарик при открытом планшете.
-			if (tabletPage == 2 && keyCode == GLFW.GLFW_KEY_SPACE) {
+			if (tabletPage == 2 && miniGame == 0 && keyCode == GLFW.GLFW_KEY_SPACE) {
 				if (!flappyStarted || flappyGameOver) {
 					int panelW = Math.min(260, width - 24);
 					int panelH = Math.min(210, height - 24);
