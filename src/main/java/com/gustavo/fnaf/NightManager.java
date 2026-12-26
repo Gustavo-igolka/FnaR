@@ -77,6 +77,7 @@ public final class NightManager {
 	private static double power = 100.0;
 	private static int nightTicks = 0;
 	private static int lastFlappyRewardTick = -1000;
+	private static int activeMinigame = 0;
 	private static int pizzaScore = 0;
 	private static int pizzaCoinProgress = 0;
 	private static int lastPizzaEventTick = -1000;
@@ -110,7 +111,7 @@ public final class NightManager {
 	/** Pays one local coin for a Flappy obstacle, with server-side Story Mode and rate checks. */
 	public static void rewardFlappyPoint(ServerPlayer player) {
 		if (!running || storyRoster == null || guard == null || level == null || !tabletOpen) return;
-		if (!guard.getUUID().equals(player.getUUID()) || tabletPage != 2 || nightTicks - lastFlappyRewardTick < 60) return;
+		if (!guard.getUUID().equals(player.getUUID()) || tabletPage != 2 || activeMinigame != 0 || nightTicks - lastFlappyRewardTick < 60) return;
 		StoryModeData story = StoryModeData.get(level.getServer());
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
 		lastFlappyRewardTick = nightTicks;
@@ -125,6 +126,14 @@ public final class NightManager {
 		StoryModeData story = StoryModeData.get(level.getServer());
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
 
+		if (event == 3) {
+			if (game < 0 || game > 2) return;
+			activeMinigame = game;
+			pizzaScore = 0; pizzaCoinProgress = 0; snakeScore = 0;
+			lastPizzaEventTick = nightTicks; lastSnakeEventTick = nightTicks;
+			return;
+		}
+		if (game != activeMinigame) return;
 		if (game == 1) {
 			if (event == 0) {
 				pizzaScore = 0;
@@ -288,6 +297,7 @@ public final class NightManager {
 		cameraIndex = 0;
 		nightTicks = 0;
 		lastFlappyRewardTick = -1000;
+		activeMinigame = 0;
 		pizzaScore = 0;
 		pizzaCoinProgress = 0;
 		lastPizzaEventTick = -1000;
@@ -498,6 +508,8 @@ public final class NightManager {
 	private static void showMinigamesPage() {
 		if (!tabletOpen) return;
 		tabletPage = 2;
+		activeMinigame = 0;
+		pizzaScore = 0; pizzaCoinProgress = 0; snakeScore = 0;
 		disableCameras();
 	}
 
