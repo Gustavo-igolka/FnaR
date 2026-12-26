@@ -1037,6 +1037,15 @@ public final class NightManager {
 			StoryModeData story = StoryModeData.get(server);
 			if (story.isRunActive() && story.getStage() == StoryModeData.Stage.NIGHT) {
 				story.markNightComplete();
+				if (story.getStage() == StoryModeData.Stage.SHOP && g != null) {
+					try {
+						StoryShopManager.generateOffers(server);
+						StoryShopWorldManager.sendToHub(g);
+						g.sendSystemMessage(Component.literal("§eНочь завершена. В хабе тебя ждут три новых магазина."));
+					} catch (IllegalStateException ex) {
+						g.sendSystemMessage(Component.literal("§cНе удалось открыть хаб магазинов: " + ex.getMessage()));
+					}
+				}
 			}
 		}
 		if (g != null) showTitle(g, "§a6 AM", "§fТы пережил ночь");
