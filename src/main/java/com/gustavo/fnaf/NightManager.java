@@ -88,6 +88,9 @@ public final class NightManager {
 	private static String sudokuSolution = "";
 	private static int sudokuStartTick = -1000;
 	private static boolean sudokuRewarded = false;
+	private static int flappyScore = 0;
+	private static boolean toyFreddyStopped = false;
+	private static AnimatronicEntity toyFreddyEntity;
 	private static int pizzaScore = 0;
 	private static int pizzaCoinProgress = 0;
 	private static int lastPizzaEventTick = -1000;
@@ -130,7 +133,9 @@ public final class NightManager {
 		StoryModeData story = StoryModeData.get(level.getServer());
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
 		lastFlappyRewardTick = nightTicks;
+		flappyScore++;
 		story.addLocalCoins(1);
+		if (flappyScore >= 20) completeToyFreddyTask(player);
 		player.displayClientMessage(Component.literal("§a+1 ЛМ §7(Прыжки с шариком)"), true);
 	}
 
@@ -236,6 +241,7 @@ public final class NightManager {
 			return;
 		}
 		sudokuRewarded = true;
+		completeToyFreddyTask(player);
 		story.addLocalCoins(20);
 		player.displayClientMessage(Component.literal("§a+20 ЛМ §7(Судоку — правильное решение)"), true);
 	}
@@ -250,7 +256,7 @@ public final class NightManager {
 		if (event == 3) {
 			if (game < 0 || game > 5) return;
 			activeMinigame = game;
-			pizzaScore = 0; pizzaCoinProgress = 0; snakeScore = 0;
+			pizzaScore = 0; pizzaCoinProgress = 0; snakeScore = 0; flappyScore = 0;
 			lastPizzaEventTick = nightTicks; lastSnakeEventTick = nightTicks;
 			minesweeperStartTick = nightTicks; minesweeperRewarded = false;
 			int unlockedMask = 0;
@@ -285,6 +291,8 @@ public final class NightManager {
 			}
 			if (cupcakeClicks >= 27) {
 				cupcakeDestroyed = true;
+				completeToyFreddyTask(player);
+				completeToyFreddyTask(player);
 				int unlockedMask = 0;
 				String[] minigameIds = {"flappy", "pizza", "snake", "minesweeper", "cupcake"};
 				for (int i = 0; i < minigameIds.length; i++) {
@@ -306,6 +314,7 @@ public final class NightManager {
 			if (event != 4 || minesweeperRewarded || !story.isMinigameUnlocked("minesweeper")
 					|| nightTicks - minesweeperStartTick < 20) return;
 			minesweeperRewarded = true;
+			completeToyFreddyTask(player);
 			story.addLocalCoins(20);
 			player.displayClientMessage(Component.literal("§a+20 ЛМ §7(Сапёр — победа)"), true);
 			return;
@@ -327,6 +336,7 @@ public final class NightManager {
 			lastPizzaEventTick = nightTicks;
 			int points = pizzaScore >= 50 ? 2 : 1;
 			pizzaScore += points;
+			if (pizzaScore >= 50) completeToyFreddyTask(player);
 			pizzaCoinProgress += points;
 			int coins = 0;
 			while (pizzaCoinProgress >= 5) {
@@ -347,8 +357,49 @@ public final class NightManager {
 			lastSnakeEventTick = nightTicks;
 			int points = snakeScore >= 7 ? 2 : 1;
 			snakeScore += points;
+			if (snakeScore >= 7) completeToyFreddyTask(player);
 			story.addLocalCoins(points);
 			player.displayClientMessage(Component.literal("§a+" + points + " ЛМ §7(Змейка)"), true);
+		}
+	}
+
+	/** A qualifying minigame victory/record permanently stops Toy Freddy for this night. */
+	private static void completeToyFreddyTask(ServerPlayer player) {
+		if (storyRoster == null || toyFreddyStopped) return;
+		toyFreddyStopped = true;
+		if (toyFreddyEntity != null) {
+			toyFreddyEntity.discard();
+			toyFreddyEntity = null;
+		}
+		player.displayClientMessage(Component.literal("§aToy Freddy остановлен!"), true);
+	}
+
+	private static void spawnToyFreddy(FnafData data) {
+		toyFreddyStopped = false;
+		toyFreddyEntity = null;
+		if (storyRoster == null || data.toyFreddyAi <= 0 || data.toyFreddyArcade == null) return;
+		EntityType<AnimatronicEntity> type = ModRegistry.ENTITIES.get(Animatronic.FREDDY);
+		AnimatronicEntity entity = type == null ? null : type.create(level);
+		if (entity == null) return;
+		BlockPos arcade = data.toyFreddyArcade;
+		entity.moveTo(arcade.getX() + 0.5, arcade.getY(), arcade.getZ() + 0.5, 180.0F, 0.0F);
+		entity.setNoAi(true);
+		entity.setCustomName(Component.literal("Toy Freddy"));
+		entity.setCustomNameVisible(true);
+		level.addFreshEntity(entity);
+		toyFreddyEntity = entity;
+	}
+
+	private static void tickToyFreddy(FnafData data) {
+		if (storyRoster == null || toyFreddyStopped || data.toyFreddyAi <= 0) return;
+		int deadline = 6 * hourSeconds * 20 - data.toyFreddyAi * 20;
+		if (nightTicks >= deadline) {
+			ServerPlayer player = guard;
+			stop();
+			if (player != null) {
+				player.playNotifySound(SoundEvents.ENDERMAN_SCREAM, SoundSource.MASTER, 1.0F, 0.6F);
+				showTitle(player, "§4§lToy Freddy", "§cТы не успел остановить его до 6 AM");
+			}
 		}
 	}
 
@@ -483,6 +534,9 @@ public final class NightManager {
 		sudokuSolution = "";
 		sudokuStartTick = -1000;
 		sudokuRewarded = false;
+		flappyScore = 0;
+		toyFreddyStopped = false;
+		if (toyFreddyEntity != null) { toyFreddyEntity.discard(); toyFreddyEntity = null; }
 		pizzaScore = 0;
 		pizzaCoinProgress = 0;
 		lastPizzaEventTick = -1000;
@@ -533,11 +587,14 @@ public final class NightManager {
 			entities.put(a, e);
 			timers.put(a, 0);
 		}
+		spawnToyFreddy(data);
 		running = true;
 		return missing;
 	}
 
 	public static void stop() {
+		if (toyFreddyEntity != null) { toyFreddyEntity.discard(); toyFreddyEntity = null; }
+		toyFreddyStopped = false;
 		for (AnimatronicEntity e : entities.values()) e.discard();
 		entities.clear();
 		timers.clear();
@@ -1194,6 +1251,8 @@ public final class NightManager {
 				return;
 			}
 			nightTicks++;
+			tickToyFreddy(data);
+			if (!running) return;
 
 			if (tabletOpen && tabletPage == 2) cupcakeActiveTicks++;
 			if (storyRoster != null) StoryModeData.get(server).tickLocalItems();
