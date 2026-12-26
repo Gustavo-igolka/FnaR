@@ -13,6 +13,7 @@ import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
 import com.gustavo.fnaf.net.VannyMaskPayload;
+import com.gustavo.fnaf.net.MinigameUnlockPayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -78,6 +79,8 @@ public final class NightManager {
 	private static int nightTicks = 0;
 	private static int lastFlappyRewardTick = -1000;
 	private static int activeMinigame = 0;
+	private static int minesweeperStartTick = -1000;
+	private static boolean minesweeperRewarded = false;
 	private static int pizzaScore = 0;
 	private static int pizzaCoinProgress = 0;
 	private static int lastPizzaEventTick = -1000;
@@ -127,13 +130,33 @@ public final class NightManager {
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
 
 		if (event == 3) {
-			if (game < 0 || game > 2) return;
+			if (game < 0 || game > 3) return;
 			activeMinigame = game;
 			pizzaScore = 0; pizzaCoinProgress = 0; snakeScore = 0;
 			lastPizzaEventTick = nightTicks; lastSnakeEventTick = nightTicks;
+			minesweeperStartTick = nightTicks; minesweeperRewarded = false;
+			int unlockedMask = 0;
+			String[] minigameIds = {"flappy", "pizza", "snake", "minesweeper"};
+			for (int i = 0; i < minigameIds.length; i++) {
+				if (story.isMinigameUnlocked(minigameIds[i])) unlockedMask |= 1 << i;
+			}
+			ServerPlayNetworking.send(player, new MinigameUnlockPayload(unlockedMask));
 			return;
 		}
 		if (game != activeMinigame) return;
+		if (game == 3) {
+			if (event == 0) {
+				minesweeperStartTick = nightTicks;
+				minesweeperRewarded = false;
+				return;
+			}
+			if (event != 4 || minesweeperRewarded || !story.isMinigameUnlocked("minesweeper")
+					|| nightTicks - minesweeperStartTick < 20) return;
+			minesweeperRewarded = true;
+			story.addLocalCoins(20);
+			player.displayClientMessage(Component.literal("§a+20 ЛМ §7(Сапёр — победа)"), true);
+			return;
+		}
 		if (game == 1) {
 			if (event == 0) {
 				pizzaScore = 0;
