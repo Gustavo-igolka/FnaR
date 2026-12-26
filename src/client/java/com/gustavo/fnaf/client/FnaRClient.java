@@ -570,7 +570,7 @@ public class FnaRClient implements ClientModInitializer {
 	}
 
 
-	private static final int SUDOKU_CELL = 13;
+	private static final int SUDOKU_CELL = 12;
 	private static int sudokuBoardX(int x, int w) { return x + (w - SUDOKU_CELL * 9) / 2; }
 	private static int sudokuBoardY(int y) { return y + 68; }
 
@@ -601,18 +601,27 @@ public class FnaRClient implements ClientModInitializer {
 			gui.fill(bx, yy, bx + SUDOKU_CELL * 9, yy + thick, 0xFF9BB7C4);
 		}
 		int digitWidth = 22, digitGap = 2, digitsX = x + (w - (digitWidth * 9 + digitGap * 8)) / 2;
-		int digitsY = by + SUDOKU_CELL * 9 + 3;
+		int digitsY = by + SUDOKU_CELL * 9 + 2;
 		for (int digit = 1; digit <= 9; digit++) {
 			int dx = digitsX + (digit - 1) * (digitWidth + digitGap);
 			gui.fill(dx, digitsY, dx + digitWidth, digitsY + 16, sudokuSelectedDigit == digit ? 0xFF397B91 : 0xFF263B48);
 			gui.drawCenteredString(Minecraft.getInstance().font, Integer.toString(digit), dx + digitWidth / 2, digitsY + 4, 0xFFFFFFFF);
 		}
+		int newX = x + w / 2 - 48;
+		gui.fill(newX, y + 197, newX + 96, y + 209, 0xFF304B5B);
+		gui.drawCenteredString(Minecraft.getInstance().font, "НОВАЯ СУДОКУ", x + w / 2, y + 199, 0xFFFFFFFF);
 	}
 
 	private static boolean clickSudoku(double mouseX, double mouseY, int x, int y, int w) {
 		if ((unlockedMinigameMask & (1 << 5)) == 0 || !sudokuHasPuzzle) return true;
 		int bx = sudokuBoardX(x, w), by = sudokuBoardY(y);
-		int digitsX = x + (w - (22 * 9 + 2 * 8)) / 2, digitsY = by + SUDOKU_CELL * 9 + 3;
+		int digitsX = x + (w - (22 * 9 + 2 * 8)) / 2, digitsY = by + SUDOKU_CELL * 9 + 2;
+		if (mouseY >= y + 197 && mouseY < y + 209 && mouseX >= x + w / 2 - 48 && mouseX < x + w / 2 + 48) {
+			sudokuHasPuzzle = false;
+			sudokuSubmitted = false;
+			ClientPlayNetworking.send(new MinigameEventPayload(5, 0));
+			return true;
+		}
 		if (mouseY >= digitsY && mouseY < digitsY + 16) {
 			int relative = (int)mouseX - digitsX;
 			int slot = relative / 24;
