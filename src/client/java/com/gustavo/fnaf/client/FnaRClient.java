@@ -607,7 +607,6 @@ public class FnaRClient implements ClientModInitializer {
 			gui.fill(dx, digitsY, dx + digitWidth, digitsY + 16, sudokuSelectedDigit == digit ? 0xFF397B91 : 0xFF263B48);
 			gui.drawCenteredString(Minecraft.getInstance().font, Integer.toString(digit), dx + digitWidth / 2, digitsY + 4, 0xFFFFFFFF);
 		}
-		gui.drawCenteredString(Minecraft.getInstance().font, sudokuSubmitted ? "Решение отправлено на проверку" : "Выбери цифру, затем клетку", x + w / 2, y + 202, sudokuSubmitted ? 0xFF55DDAA : 0xFFB8D7E5);
 	}
 
 	private static boolean clickSudoku(double mouseX, double mouseY, int x, int y, int w) {
