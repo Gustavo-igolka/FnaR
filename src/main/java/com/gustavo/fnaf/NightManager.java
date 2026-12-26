@@ -100,6 +100,20 @@ public final class NightManager {
 
 	public static void setHourSeconds(int s) { hourSeconds = s; }
 	public static int getHourSeconds() { return hourSeconds; }
+	public static void rewindOneHour() {
+		if (running) nightTicks -= hourSeconds * 20;
+	}
+
+	public static void skipOneHour() {
+		if (!running) return;
+		nightTicks += hourSeconds * 20;
+		if (nightTicks >= 6 * hourSeconds * 20) win();
+	}
+
+	public static void restoreBatteryTenPercent() {
+		if (running) power = Math.min(100.0, power + 10.0);
+	}
+
 
 	public static boolean toggleDebug() {
 		debug = !debug;
