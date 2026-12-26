@@ -54,14 +54,15 @@ public class FnaRClient implements ClientModInitializer {
 	private static float flappyGapCenter = 0.0F;
 	private static int flappyScore = 0;
 	private static int miniGame = 0;
-	private static boolean pizzaStarted = false, pizzaGameOver = false, pizzaMouthOpen = false, pizzaItemActive = false, pizzaItemBomb = false;
+	private static boolean pizzaStarted = false, pizzaGameOver = false, pizzaMouthOpen = false;
 	private static int pizzaScore = 0, pizzaSpawnTicks = 0;
-	private static float pizzaItemX = 0.0F, pizzaItemY = 0.0F;
+	private static final java.util.ArrayList<PizzaItem> pizzaItems = new java.util.ArrayList<>();
 	private static double pizzaMouthX = 0.0;
 	private static int snakeScore = 0, snakeTicks = 0, snakeDx = 1, snakeDy = 0, snakeApple = 0;
 	private static boolean snakeStarted = false, snakeGameOver = false;
 	private static int tabletMouseX = 0, tabletMouseY = 0;
 	private static final java.util.ArrayList<Integer> snakeBody = new java.util.ArrayList<>();
+	private static final class PizzaItem { float x, y; final boolean bomb; PizzaItem(float x, float y, boolean bomb) { this.x = x; this.y = y; this.bomb = bomb; } }
 	private static int ventConfiguredMask = 0;
 	private static int ventOccupiedMask = 0;
 	private static String ventOccupantIcons = "---------------";
@@ -304,7 +305,7 @@ public class FnaRClient implements ClientModInitializer {
 	private static int miniBoardBottom(int y, int h) { return y + h - 28; }
 
 	private static void resetPizzaAttempt() {
-		pizzaStarted = false; pizzaGameOver = false; pizzaMouthOpen = false; pizzaItemActive = false; pizzaScore = 0; pizzaSpawnTicks = 0;
+		pizzaStarted = false; pizzaGameOver = false; pizzaMouthOpen = false; pizzaItems.clear(); pizzaScore = 0; pizzaSpawnTicks = 0;
 	}
 
 	private static void startPizza() {
@@ -320,21 +321,19 @@ public class FnaRClient implements ClientModInitializer {
 		int panelW = Math.min(260, width - 24), panelH = Math.min(210, height - 24);
 		int x = 12, y = (height - panelH) / 2;
 		int left = miniBoardLeft(x), right = miniBoardRight(x, panelW), bottom = miniBoardBottom(y, panelH);
-		if (!pizzaItemActive) {
-			if (pizzaSpawnTicks-- <= 0) {
-				pizzaItemActive = true; pizzaItemBomb = Math.random() < 0.24;
-				pizzaItemX = left + 10 + (float)(Math.random() * Math.max(1, right - left - 20));
-				pizzaItemY = miniBoardTop(y) + 4; pizzaSpawnTicks = 18;
-			}
-			return;
+		if (pizzaSpawnTicks-- <= 0) {
+			float itemX = left + 10 + (float)(Math.random() * Math.max(1, right - left - 20));
+			pizzaItems.add(new PizzaItem(itemX, miniBoardTop(y) + 4, Math.random() < 0.24));
+			pizzaSpawnTicks = 22;
 		}
-		pizzaItemY += 2.25F;
-		if (pizzaItemY >= bottom - 15) {
-			if (pizzaMouthOpen && Math.abs(pizzaItemX - pizzaMouthX) <= 16) {
-				if (pizzaItemBomb) { pizzaGameOver = true; pizzaScore = 0; ClientPlayNetworking.send(new MinigameEventPayload(1, 2)); }
-				else { pizzaScore += pizzaScore >= 50 ? 2 : 1; ClientPlayNetworking.send(new MinigameEventPayload(1, 1)); }
+		for (int i = pizzaItems.size() - 1; i >= 0; i--) {
+			PizzaItem item = pizzaItems.get(i); item.y += 2.25F;
+			if (item.y < bottom - 15) continue;
+			if (pizzaMouthOpen && Math.abs(item.x - pizzaMouthX) <= 16) {
+				if (item.bomb) { pizzaGameOver = true; pizzaScore = 0; pizzaItems.clear(); ClientPlayNetworking.send(new MinigameEventPayload(1, 2)); return; }
+				pizzaScore += pizzaScore >= 50 ? 2 : 1; ClientPlayNetworking.send(new MinigameEventPayload(1, 1));
 			}
-			pizzaItemActive = false; pizzaSpawnTicks = 12;
+			pizzaItems.remove(i);
 		}
 	}
 
@@ -346,10 +345,10 @@ public class FnaRClient implements ClientModInitializer {
 			gui.drawCenteredString(Minecraft.getInstance().font, "ПОЕДАНИЕ ПИЦЦЫ", x + w / 2, top + 32, 0xFF55DDAA);
 			gui.drawCenteredString(Minecraft.getInstance().font, "Зажми ЛКМ, чтобы открыть рот", x + w / 2, top + 52, 0xFFFFFFFF); return;
 		}
-		if (pizzaItemActive) {
-			int ix = (int)pizzaItemX, iy = (int)pizzaItemY;
-			gui.fill(ix - 5, iy - 5, ix + 6, iy + 6, pizzaItemBomb ? 0xFFB52D35 : 0xFFFFC84A);
-			gui.drawCenteredString(Minecraft.getInstance().font, pizzaItemBomb ? "Б" : "П", ix, iy - 4, pizzaItemBomb ? 0xFFFFFFFF : 0xFF573515);
+		for (PizzaItem item : pizzaItems) {
+			int ix = (int)item.x, iy = (int)item.y;
+			gui.fill(ix - 5, iy - 5, ix + 6, iy + 6, item.bomb ? 0xFFB52D35 : 0xFFFFC84A);
+			gui.drawCenteredString(Minecraft.getInstance().font, item.bomb ? "Б" : "П", ix, iy - 4, item.bomb ? 0xFFFFFFFF : 0xFF573515);
 		}
 		int mouthX = (int)pizzaMouthX;
 		gui.fill(mouthX - 16, bottom - 12, mouthX + 16, bottom - 8, pizzaMouthOpen ? 0xFFFF6262 : 0xFFB8D7E5);
@@ -620,6 +619,13 @@ public class FnaRClient implements ClientModInitializer {
 			tabletMouseX = (int)mouseX; tabletMouseY = (int)mouseY;
 			if (tabletPage == 2 && miniGame == 1) pizzaMouthX = mouseX;
 			return super.mouseMoved(mouseX, mouseY);
+		}
+
+		@Override
+		public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+			tabletMouseX = (int)mouseX; tabletMouseY = (int)mouseY;
+			if (tabletPage == 2 && miniGame == 1) pizzaMouthX = mouseX;
+			return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
 		}
 
 		@Override
