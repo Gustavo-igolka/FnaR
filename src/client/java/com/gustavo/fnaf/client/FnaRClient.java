@@ -994,25 +994,35 @@ public class FnaRClient implements ClientModInitializer {
 			int rightX = leftX + leftW + 12, rightW = width - rightX - 18;
 			gui.fill(leftX, leftY, leftX + leftW, leftY + panelH, 0xEF101A23);
 			gui.fill(leftX, leftY, leftX + leftW, leftY + 3, 0xFF55B9D7);
-			gui.drawString(font, "guard_select".equals(shopView) ? "ОХРАННИК" : "МАГАЗИН", leftX + 10, leftY + 10, 0xFFFFFFFF, false);
+			gui.drawString(font, "guard_select".equals(shopView) ? "ОХРАННИК" : "animatronic_select".equals(shopView) ? "АНИМАТРОНИКИ" : "МАГАЗИН", leftX + 10, leftY + 10, 0xFFFFFFFF, false);
 			gui.drawString(font, shopBalance, leftX + 10, leftY + 25, 0xFF80D8A7, false);
 			gui.fill(rightX, leftY, rightX + rightW, leftY + panelH, 0xEF17232C);
 			gui.fill(rightX, leftY, rightX + rightW, leftY + 3, 0xFFB88B54);
-			if ("guard_select".equals(shopView)) {
-				gui.drawCenteredString(font, "ЧЁРНАЯ КОМНАТА", rightX + rightW / 2, leftY + 14, 0xFFE0E0E0);
-				gui.drawCenteredString(font, "ВЫБОР ОХРАННИКА", rightX + rightW / 2, leftY + 38, 0xFF80D8A7);
-				gui.drawCenteredString(font, "Выбери персонажа для следующей ночи.", rightX + rightW / 2, leftY + 66, 0xFFB8D7E5);
-				gui.drawCenteredString(font, "Выбор сохраняется до следующей смены.", rightX + rightW / 2, leftY + 82, 0xFF9FB5C0);
-				String[] guards = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
-				for (int i = shopScroll; i < Math.min(guards.length, shopScroll + 5); i++) {
-					int y = leftY + 42 + (i - shopScroll) * 22;
-					boolean hover = mouseX >= leftX + 8 && mouseX <= leftX + leftW - 8 && mouseY >= y && mouseY < y + 20;
-					gui.fill(leftX + 8, y, leftX + leftW - 8, y + 20, hover ? 0xFF356477 : 0xFF263B48);
-					String[] parts = guards[i].split(" — ", 2);
-					String label = parts.length > 1 ? parts[1] : parts[0];
-					gui.drawString(font, font.plainSubstrByWidth(label, leftW - 26), leftX + 13, y + 6, 0xFFFFFFFF, false);
+			if ("guard_select".equals(shopView) || "animatronic_select".equals(shopView)) {
+				boolean choosingGuards = "guard_select".equals(shopView);
+				gui.drawCenteredString(font, choosingGuards ? "ЧЁРНАЯ КОМНАТА" : "ПОДГОТОВКА НОЧИ", rightX + rightW / 2, leftY + 14, 0xFFE0E0E0);
+				gui.drawCenteredString(font, choosingGuards ? "ВЫБОР ОХРАННИКА" : "ВЫБОР АНИМАТРОНИКОВ", rightX + rightW / 2, leftY + 38, 0xFF80D8A7);
+				String intro = choosingGuards ? "Выбери персонажа для следующей ночи." : shopMessage;
+				int textY = leftY + (choosingGuards ? 66 : 65);
+				for (var line : font.split(Component.literal(intro), rightW - 18)) {
+					gui.drawCenteredString(font, line, rightX + rightW / 2, textY, 0xFFB8D7E5);
+					textY += 11;
 				}
-				if (guards.length > 5) gui.drawString(font, "Колесо — прокрутка", leftX + 10, leftY + 153, 0xFF9FB5C0, false);
+				String[] rows = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
+				for (int i = shopScroll; i < Math.min(rows.length, shopScroll + 5); i++) {
+					int rowHeight = choosingGuards ? 22 : 18;
+					int y = leftY + 42 + (i - shopScroll) * rowHeight;
+					boolean hover = mouseX >= leftX + 8 && mouseX <= leftX + leftW - 8 && mouseY >= y && mouseY < y + rowHeight - 2;
+					gui.fill(leftX + 8, y, leftX + leftW - 8, y + rowHeight - 2, hover ? 0xFF356477 : 0xFF263B48);
+					String[] parts = rows[i].split(" — ", 2);
+					String label = parts.length > 1 ? parts[1] : parts[0];
+					gui.drawString(font, font.plainSubstrByWidth(label, leftW - 26), leftX + 13, y + (choosingGuards ? 6 : 4), 0xFFFFFFFF, false);
+				}
+				if (!choosingGuards) {
+					gui.fill(leftX + 8, leftY + 138, leftX + leftW - 8, leftY + 161, 0xFF397B91);
+					gui.drawCenteredString(font, "ПОДТВЕРДИТЬ СОСТАВ", leftX + leftW / 2, leftY + 145, 0xFFFFFFFF);
+				}
+				if (rows.length > 5) gui.drawString(font, "Колесо — прокрутка", leftX + 10, leftY + 153, 0xFF9FB5C0);
 			} else {
 				String vendorName = shopVendor.replace('_', ' ').toUpperCase(java.util.Locale.ROOT);
 				gui.drawCenteredString(font, vendorName, rightX + rightW / 2, leftY + 10, 0xFFFFD79A);
@@ -1100,13 +1110,21 @@ public class FnaRClient implements ClientModInitializer {
 		public boolean mouseClicked(double mx, double my, int button) {
 			if (button != 0) return true;
 			int leftX = 18, leftY = height / 2 - 82, leftW = Math.min(190, width / 2 - 24);
-			if ("guard_select".equals(shopView)) {
-				String[] guards = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
-				if (mx >= leftX + 8 && mx <= leftX + leftW - 8 && my >= leftY + 42 && my < leftY + 152) {
-					int index = shopScroll + (int)(my - (leftY + 42)) / 22;
-					if (index >= 0 && index < guards.length && index < shopScroll + 5) {
-						String id = guards[index].split(" — ", 2)[0].trim();
-						ClientPlayNetworking.send(new StoryShopActionPayload("guard", id));
+			if ("guard_select".equals(shopView) || "animatronic_select".equals(shopView)) {
+				boolean choosingGuards = "guard_select".equals(shopView);
+				String[] rows = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
+				if (!choosingGuards && mx >= leftX + 8 && mx <= leftX + leftW - 8
+						&& my >= leftY + 138 && my <= leftY + 162) {
+					ClientPlayNetworking.send(new StoryShopActionPayload("confirm_candidates", ""));
+					return true;
+				}
+				int rowHeight = choosingGuards ? 22 : 18;
+				int bottom = choosingGuards ? 152 : 136;
+				if (mx >= leftX + 8 && mx <= leftX + leftW - 8 && my >= leftY + 42 && my < leftY + bottom) {
+					int index = shopScroll + (int)(my - (leftY + 42)) / rowHeight;
+					if (index >= 0 && index < rows.length && index < shopScroll + 5) {
+						String id = rows[index].split(" — ", 2)[0].trim();
+						ClientPlayNetworking.send(new StoryShopActionPayload(choosingGuards ? "guard" : "candidate", id));
 					}
 				}
 			} else if ("menu".equals(shopView)) {
@@ -1131,7 +1149,7 @@ public class FnaRClient implements ClientModInitializer {
 
 		@Override
 		public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-			if ("catalog".equals(shopView) || "guard_select".equals(shopView)) {
+			if ("catalog".equals(shopView) || "guard_select".equals(shopView) || "animatronic_select".equals(shopView)) {
 				int count = shopItems.isEmpty() ? 0 : shopItems.split("\\n").length;
 				shopScroll = Math.max(0, Math.min(Math.max(0, count - 5), shopScroll + (vertical < 0 ? 1 : -1)));
 			}
@@ -1141,7 +1159,7 @@ public class FnaRClient implements ClientModInitializer {
 		@Override
 		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-				if ("guard_select".equals(shopView)) return true;
+				if ("guard_select".equals(shopView) || "animatronic_select".equals(shopView)) return true;
 				if (!"menu".equals(shopView)) ClientPlayNetworking.send(new StoryShopActionPayload("menu", ""));
 				return true;
 			}
