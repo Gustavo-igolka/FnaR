@@ -61,7 +61,12 @@ public final class StoryShopUiManager {
 				default -> send(player, "menu", "", "Неизвестное действие.");
 			}
 		} catch (IllegalStateException ex) {
-			send(player, "menu", "", ex.getMessage());
+			StoryModeData data = StoryModeData.get(player.getServer());
+			if (data.isRunActive() && data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
+				openGuardSelection(player);
+			} else {
+				send(player, "menu", "", ex.getMessage());
+			}
 		}
 	}
 
