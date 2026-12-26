@@ -980,12 +980,12 @@ public class FnaRClient implements ClientModInitializer {
 
 		@Override
 		public void render(GuiGraphics gui, int mouseX, int mouseY, float delta) {
-			gui.fill(0, 0, width, height, 0xD9000000);
+			gui.fill(0, 0, width, height, "guard_select".equals(shopView) ? 0xFF000000 : 0xD9000000);
 			int leftX = 18, leftY = height / 2 - 82, leftW = Math.min(190, width / 2 - 24), panelH = 164;
 			int rightX = leftX + leftW + 12, rightW = width - rightX - 18;
 			gui.fill(leftX, leftY, leftX + leftW, leftY + panelH, 0xEF101A23);
 			gui.fill(leftX, leftY, leftX + leftW, leftY + 3, 0xFF55B9D7);
-			gui.drawString(font, "МАГАЗИН", leftX + 10, leftY + 10, 0xFFFFFFFF, false);
+			gui.drawString(font, "guard_select".equals(shopView) ? "ОХРАННИК" : "МАГАЗИН", leftX + 10, leftY + 10, 0xFFFFFFFF, false);
 			gui.drawString(font, shopBalance, leftX + 10, leftY + 25, 0xFF80D8A7, false);
 			gui.fill(rightX, leftY, rightX + rightW, leftY + panelH, 0xEF17232C);
 			gui.fill(rightX, leftY, rightX + rightW, leftY + 3, 0xFFB88B54);
