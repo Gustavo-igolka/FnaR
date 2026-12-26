@@ -292,7 +292,6 @@ public final class NightManager {
 			if (cupcakeClicks >= 27) {
 				cupcakeDestroyed = true;
 				completeToyFreddyTask(player);
-				completeToyFreddyTask(player);
 				int unlockedMask = 0;
 				String[] minigameIds = {"flappy", "pizza", "snake", "minesweeper", "cupcake"};
 				for (int i = 0; i < minigameIds.length; i++) {
