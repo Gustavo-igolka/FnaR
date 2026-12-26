@@ -4,6 +4,9 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -62,6 +65,11 @@ public class FnaR implements ModInitializer {
 				(payload, ctx) -> StoryShopUiManager.handle(ctx.player(), payload.action(), payload.item()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> FnafCommands.register(dispatcher));
+		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+			if (world.isClientSide || !(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
+			return StoryShopWorldManager.useDoor(serverPlayer, hit.getBlockPos())
+					? InteractionResult.SUCCESS : InteractionResult.PASS;
+		});
 		ServerTickEvents.END_SERVER_TICK.register(NightManager::tick);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> NightManager.reset());
 
