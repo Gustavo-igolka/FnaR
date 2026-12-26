@@ -61,6 +61,8 @@ public class FnaRClient implements ClientModInitializer {
 	private static final boolean[] minesweeperRevealed = new boolean[49];
 	private static final boolean[] minesweeperFlags = new boolean[49];
 	private static int minesweeperRevealedSafe = 0;
+	private static boolean cupcakeStarted = false, cupcakeExploded = false;
+	private static int cupcakeClicks = 0, cupcakeTicks = 0, cupcakeNextDecayTick = 0;
 	private static boolean pizzaStarted = false, pizzaGameOver = false, pizzaMouthOpen = false;
 	private static int pizzaScore = 0, pizzaSpawnTicks = 0;
 	private static final java.util.ArrayList<PizzaItem> pizzaItems = new java.util.ArrayList<>();
@@ -84,8 +86,9 @@ public class FnaRClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(GuardStatePayload.TYPE, (payload, ctx) -> {
 			guard = payload.on();
 			ctx.client().execute(() -> {
-				if (guard) reserveTabletKeys();
+				if (guard) { reserveTabletKeys(); resetCupcakeClientState(); }
 				else {
+					resetCupcakeClientState();
 					vannyMask = false;
 					setTabletOpen(false);
 					tabletPage = 0;
@@ -106,6 +109,7 @@ public class FnaRClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(MinigameUnlockPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
 			unlockedMinigameMask = payload.unlockedMask();
+			cupcakeExploded = (unlockedMinigameMask & (1 << 8)) != 0;
 		}));
 
 		ClientPlayNetworking.registerGlobalReceiver(VentMapPayload.TYPE, (payload, ctx) -> {
@@ -188,6 +192,7 @@ public class FnaRClient implements ClientModInitializer {
 			if (camera != null && mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
 		}
 		if (tabletOpen && tabletPage == 2) {
+			if (cupcakeStarted && !cupcakeExploded) tickCupcake();
 			if (miniGame == 0 && flappyStarted && !flappyGameOver) tickFlappy(mc);
 			else if (miniGame == 1 && pizzaStarted && !pizzaGameOver) tickPizza();
 			else if (miniGame == 2 && snakeStarted && !snakeGameOver) tickSnake();
@@ -306,7 +311,8 @@ public class FnaRClient implements ClientModInitializer {
 			if (miniGame == 0) renderFlappy(gui, x, y, panelW, panelH);
 			else if (miniGame == 1) renderPizza(gui, x, y, panelW, panelH);
 			else if (miniGame == 2) renderSnake(gui, x, y, panelW, panelH);
-			else renderMinesweeper(gui, x, y, panelW, panelH, mouseX, mouseY);
+			else if (miniGame == 3) renderMinesweeper(gui, x, y, panelW, panelH, mouseX, mouseY);
+			else renderCupcake(gui, x, y, panelW, panelH);
 		}
 	}
 
@@ -533,13 +539,65 @@ public class FnaRClient implements ClientModInitializer {
 	}
 
 	private static void renderMiniGameTabs(GuiGraphics gui, int x, int y, int w, int mouseX, int mouseY) {
-		String[] labels = {"ШАРИК", "ПИЦЦА", "ЗМЕЙКА", "САПЁР"};
-		for (int i = 0; i < 4; i++) {
-			int bx = x + 5 + i * 62;
-			boolean hover = mouseX >= bx && mouseX < bx + 58 && mouseY >= y + 42 && mouseY < y + 62;
+		String[] labels = {"ШАРИК", "ПИЦЦА", "ЗМЕЙКА", "САПЁР", "КЕКС"};
+		for (int i = 0; i < 5; i++) {
+			int bx = x + 5 + i * 50;
+			boolean hover = mouseX >= bx && mouseX < bx + 48 && mouseY >= y + 42 && mouseY < y + 62;
 			int color = miniGame == i ? 0xFF397B91 : hover ? 0xFF304B5B : 0xFF263B48;
-			gui.fill(bx, y + 42, bx + 58, y + 62, color);
-			gui.drawCenteredString(Minecraft.getInstance().font, labels[i], bx + 29, y + 48, 0xFFFFFFFF);
+			gui.fill(bx, y + 42, bx + 48, y + 62, color);
+			gui.drawCenteredString(Minecraft.getInstance().font, labels[i], bx + 24, y + 48, 0xFFFFFFFF);
+		}
+	}
+
+	private static void resetCupcakeClientState() {
+		cupcakeStarted = false;
+		cupcakeExploded = false;
+		cupcakeClicks = 0;
+		cupcakeTicks = 0;
+		cupcakeNextDecayTick = 0;
+	}
+
+	private static void tickCupcake() {
+		cupcakeTicks++;
+		if (cupcakeClicks > 0 && cupcakeNextDecayTick > 0 && cupcakeTicks >= cupcakeNextDecayTick) {
+			cupcakeClicks = Math.max(0, cupcakeClicks - 1);
+			cupcakeNextDecayTick += 20;
+		}
+	}
+
+	private static void clickCupcake() {
+		if ((unlockedMinigameMask & (1 << 4)) == 0 || cupcakeExploded) return;
+		cupcakeStarted = true;
+		cupcakeClicks++;
+		cupcakeNextDecayTick = cupcakeTicks + 80;
+		ClientPlayNetworking.send(new MinigameEventPayload(4, 1));
+		if (cupcakeClicks >= 27) cupcakeExploded = true;
+	}
+
+	private static void renderCupcake(GuiGraphics gui, int x, int y, int w, int h) {
+		if ((unlockedMinigameMask & (1 << 4)) == 0) {
+			gui.drawCenteredString(Minecraft.getInstance().font, "КЕКС ЗАКРЫТ", x + w / 2, y + 105, 0xFFFFC45C);
+			gui.drawCenteredString(Minecraft.getInstance().font, "Открой игру у Rockstar Bonnie", x + w / 2, y + 123, 0xFFFFFFFF);
+			return;
+		}
+		int left = miniBoardLeft(x), right = miniBoardRight(x, w), top = miniBoardTop(y), bottom = miniBoardBottom(y, h);
+		gui.fill(left, top, right, bottom, 0xFF142B36);
+		gui.drawCenteredString(Minecraft.getInstance().font, "КЛИКИ: " + cupcakeClicks + " / 27", x + w / 2, top + 12, 0xFFFFFFFF);
+		int cx = x + w / 2, cy = top + 83;
+		gui.fill(cx - 29, cy + 14, cx + 29, cy + 38, 0xFFB87942);
+		gui.fill(cx - 24, cy + 8, cx + 24, cy + 15, 0xFFFFD5E4);
+		gui.fill(cx - 20, cy - 3, cx + 20, cy + 9, 0xFFFFB7D0);
+		gui.fill(cx - 8, cy - 10, cx + 8, cy - 2, 0xFFFFE6A6);
+		gui.fill(cx - 2, cy - 17, cx + 3, cy - 9, 0xFF55DDAA);
+		if ((cupcakeClicks / 3) > 0) gui.drawCenteredString(Minecraft.getInstance().font, "Заработано: " + (cupcakeClicks / 3) + " ЛМ", x + w / 2, bottom - 25, 0xFF55DDAA);
+		else gui.drawCenteredString(Minecraft.getInstance().font, "Каждые 3 клика дают 1 ЛМ", x + w / 2, bottom - 25, 0xFFB8D7E5);
+		if (cupcakeExploded) {
+			gui.fill(left + 8, top + 25, right - 8, bottom - 10, 0xD9000000);
+			gui.drawCenteredString(Minecraft.getInstance().font, "БУМ! КЕКС УНИЧТОЖЕН", x + w / 2, top + 62, 0xFFFF7777);
+			gui.drawCenteredString(Minecraft.getInstance().font, "До конца ночи он недоступен", x + w / 2, top + 82, 0xFFFFFFFF);
+		} else {
+			gui.drawCenteredString(Minecraft.getInstance().font, "ЛКМ или Space — нажать на кекс", x + w / 2, bottom - 10, 0xFFFFFFFF);
+			if (cupcakeStarted && cupcakeClicks > 0) gui.drawCenteredString(Minecraft.getInstance().font, "Без кликов 3 сек. — счётчик начнёт падать", x + w / 2, bottom - 39, 0xFFB8D7E5);
 		}
 	}
 
@@ -560,7 +618,7 @@ public class FnaRClient implements ClientModInitializer {
 		if (miniGame == 0) resetFlappyAttempt();
 		else if (miniGame == 1) { resetPizzaAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(1, 0)); }
 		else if (miniGame == 2) { resetSnakeAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(2, 0)); }
-		else resetMinesweeperAttempt();
+		else if (miniGame == 3) resetMinesweeperAttempt();
 	}
 
 	private static void setMiniGame(int game) {
@@ -698,8 +756,8 @@ public class FnaRClient implements ClientModInitializer {
 				return true;
 			}
 			if (tabletPage == 2) {
-				if (mouseY >= y + 42 && mouseY <= y + 62 && mouseX >= x + 5 && mouseX < x + 253) {
-					int selected = Math.min(3, (int)(mouseX - (x + 5)) / 62); setMiniGame(selected); return true;
+				if (mouseY >= y + 42 && mouseY <= y + 62 && mouseX >= x + 5 && mouseX < x + 255) {
+					int selected = Math.min(4, (int)(mouseX - (x + 5)) / 50); setMiniGame(selected); return true;
 				}
 				if (miniGame == 3 && mouseX >= minesweeperBoardX(x, panelW)
 						&& mouseX < minesweeperBoardX(x, panelW) + 96
@@ -708,6 +766,7 @@ public class FnaRClient implements ClientModInitializer {
 					return true;
 				}
 				if (mouseX >= miniBoardLeft(x) && mouseX <= miniBoardRight(x, panelW) && mouseY >= miniBoardTop(y) && mouseY <= miniBoardBottom(y, panelH)) {
+					if (miniGame == 4) { clickCupcake(); return true; }
 					if (miniGame == 0) { if (!flappyStarted || flappyGameOver) startFlappy(x, y, panelW, panelH); else flappyVelocity = -3.8F; }
 					else if (miniGame == 1) { if (!pizzaStarted || pizzaGameOver) startPizza(); pizzaMouthOpen = true; pizzaMouthX = mouseX; }
 					else if (!snakeStarted || snakeGameOver) startSnake();
@@ -739,6 +798,7 @@ public class FnaRClient implements ClientModInitializer {
 			}
 			// Клавиши обрабатываются единым tick-обработчиком, чтобы не отправлять
 			// двойные действия и сохранить двери/фонарик при открытом планшете.
+			if (tabletPage == 2 && miniGame == 4 && keyCode == GLFW.GLFW_KEY_SPACE) { clickCupcake(); return true; }
 			if (tabletPage == 2 && miniGame == 0 && keyCode == GLFW.GLFW_KEY_SPACE) {
 				if (!flappyStarted || flappyGameOver) {
 					int panelW = Math.min(260, width - 24);
