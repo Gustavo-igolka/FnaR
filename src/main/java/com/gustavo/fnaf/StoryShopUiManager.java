@@ -28,7 +28,28 @@ public final class StoryShopUiManager {
 				.map(id -> id + " — " + id.replace('_', ' '))
 				.toList();
 		ServerPlayNetworking.send(player, new StoryShopStatePayload("guard_select", "",
-				String.join("\n", guards), "", "Выбери охранника для этой ночи.", 
+				String.join("\n", guards), "", "Выбери охранника для этой ночи.",
+				String.format(java.util.Locale.ROOT, "%.1f ГМ", data.getGlobalCoins())));
+	}
+
+	private static void openCandidateSelection(ServerPlayer player) {
+		StoryModeData data = StoryModeData.get(player.getServer());
+		if (data.getCurrentCandidates().isEmpty()) StoryModeManager.generateCandidates(player.getServer());
+		sendCandidateSelection(player, "");
+	}
+
+	private static void sendCandidateSelection(ServerPlayer player, String message) {
+		StoryModeData data = StoryModeData.get(player.getServer());
+		int quota = StoryModeManager.requiredQuota(data);
+		List<String> rows = data.getCurrentCandidates().stream()
+				.map(id -> id + " — " + id.replace('_', ' ')
+						+ (data.getCurrentSelection().contains(id) ? " [ВЫБРАН]" : ""))
+				.toList();
+		String progress = "Выбрано: " + data.getCurrentSelection().size() + "/" + quota
+				+ ". Нажми на персонажа, чтобы добавить или убрать его из состава.";
+		if (message != null && !message.isBlank()) progress += " " + message;
+		ServerPlayNetworking.send(player, new StoryShopStatePayload("animatronic_select", "",
+				String.join("\n", rows), "", progress,
 				String.format(java.util.Locale.ROOT, "%.1f ГМ", data.getGlobalCoins())));
 	}
 
@@ -38,7 +59,22 @@ public final class StoryShopUiManager {
 			if ("guard".equals(action) && data.isRunActive()
 					&& data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
 				StoryShopWorldManager.selectGuard(player, item);
-				send(player, "closed", "", "Охранник выбран.");
+				openCandidateSelection(player);
+				return;
+			}
+			if ("candidate".equals(action) && data.isRunActive()
+					&& data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
+				boolean changed = StoryModeManager.toggleCandidate(player.getServer(), item);
+				sendCandidateSelection(player, changed ? "" : "Лимит квоты достигнут или кандидат недоступен.");
+				return;
+			}
+			if ("confirm_candidates".equals(action) && data.isRunActive()
+					&& data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
+				StoryModeManager.completeCandidateSelection(player.getServer());
+				player.sendSystemMessage(Component.literal("Состав ночи подтверждён: "
+						+ String.join(", ", data.getActiveAnimatronics())
+						+ ". Перейди на пост охраны и запусти /fnaf story night."));
+				send(player, "closed", "", "Состав ночи подтверждён.");
 				return;
 			}
 			if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.SHOP
