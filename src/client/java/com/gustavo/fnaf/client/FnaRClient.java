@@ -298,6 +298,122 @@ public class FnaRClient implements ClientModInitializer {
 	}
 
 
+	private static int miniBoardLeft(int x) { return x + 10; }
+	private static int miniBoardRight(int x, int w) { return x + w - 10; }
+	private static int miniBoardTop(int y) { return y + 68; }
+	private static int miniBoardBottom(int y, int h) { return y + h - 28; }
+
+	private static void resetPizzaAttempt() {
+		pizzaStarted = false; pizzaGameOver = false; pizzaMouthOpen = false; pizzaItemActive = false; pizzaScore = 0; pizzaSpawnTicks = 0;
+	}
+
+	private static void startPizza() {
+		resetPizzaAttempt();
+		pizzaStarted = true; pizzaSpawnTicks = 18;
+		pizzaMouthX = (miniBoardLeft(12) + miniBoardRight(12, Math.min(260, Minecraft.getInstance().getWindow().getGuiScaledWidth() - 24))) / 2.0;
+		ClientPlayNetworking.send(new MinigameEventPayload(1, 0));
+	}
+
+	private static void tickPizza() {
+		Minecraft mc = Minecraft.getInstance();
+		int width = mc.getWindow().getGuiScaledWidth(), height = mc.getWindow().getGuiScaledHeight();
+		int panelW = Math.min(260, width - 24), panelH = Math.min(210, height - 24);
+		int x = 12, y = (height - panelH) / 2;
+		int left = miniBoardLeft(x), right = miniBoardRight(x, panelW), bottom = miniBoardBottom(y, panelH);
+		if (!pizzaItemActive) {
+			if (pizzaSpawnTicks-- <= 0) {
+				pizzaItemActive = true; pizzaItemBomb = Math.random() < 0.24;
+				pizzaItemX = left + 10 + (float)(Math.random() * Math.max(1, right - left - 20));
+				pizzaItemY = miniBoardTop(y) + 4; pizzaSpawnTicks = 18;
+			}
+			return;
+		}
+		pizzaItemY += 2.25F;
+		if (pizzaItemY >= bottom - 15) {
+			if (pizzaMouthOpen && Math.abs(pizzaItemX - pizzaMouthX) <= 16) {
+				if (pizzaItemBomb) { pizzaGameOver = true; pizzaScore = 0; ClientPlayNetworking.send(new MinigameEventPayload(1, 2)); }
+				else { pizzaScore += pizzaScore >= 50 ? 2 : 1; ClientPlayNetworking.send(new MinigameEventPayload(1, 1)); }
+			}
+			pizzaItemActive = false; pizzaSpawnTicks = 12;
+		}
+	}
+
+	private static void renderPizza(GuiGraphics gui, int x, int y, int w, int h) {
+		int left = miniBoardLeft(x), right = miniBoardRight(x, w), top = miniBoardTop(y), bottom = miniBoardBottom(y, h);
+		gui.fill(left, top, right, bottom, 0xFF142B36);
+		gui.drawString(Minecraft.getInstance().font, "Очки: " + pizzaScore + " / 50", left + 5, top + 5, 0xFFFFFFFF, false);
+		if (!pizzaStarted) {
+			gui.drawCenteredString(Minecraft.getInstance().font, "ПОЕДАНИЕ ПИЦЦЫ", x + w / 2, top + 32, 0xFF55DDAA);
+			gui.drawCenteredString(Minecraft.getInstance().font, "Зажми ЛКМ, чтобы открыть рот", x + w / 2, top + 52, 0xFFFFFFFF); return;
+		}
+		if (pizzaItemActive) {
+			int ix = (int)pizzaItemX, iy = (int)pizzaItemY;
+			gui.fill(ix - 5, iy - 5, ix + 6, iy + 6, pizzaItemBomb ? 0xFFB52D35 : 0xFFFFC84A);
+			gui.drawCenteredString(Minecraft.getInstance().font, pizzaItemBomb ? "Б" : "П", ix, iy - 4, pizzaItemBomb ? 0xFFFFFFFF : 0xFF573515);
+		}
+		int mouthX = (int)pizzaMouthX;
+		gui.fill(mouthX - 16, bottom - 12, mouthX + 16, bottom - 8, pizzaMouthOpen ? 0xFFFF6262 : 0xFFB8D7E5);
+		gui.drawCenteredString(Minecraft.getInstance().font, pizzaMouthOpen ? "РОТ ОТКРЫТ" : "РОТ ЗАКРЫТ", x + w / 2, bottom - 25, 0xFFB8D7E5);
+		if (pizzaGameOver) {
+			gui.fill(left + 15, top + 25, right - 15, bottom - 25, 0xD9000000);
+			gui.drawCenteredString(Minecraft.getInstance().font, "БОМБА! ПОПЫТКА ОКОНЧЕНА", x + w / 2, top + 47, 0xFFFF7777);
+			gui.drawCenteredString(Minecraft.getInstance().font, "ЛКМ — начать заново", x + w / 2, top + 66, 0xFFFFFFFF);
+		}
+	}
+
+	private static void resetSnakeAttempt() {
+		snakeStarted = false; snakeGameOver = false; snakeScore = 0; snakeTicks = 0; snakeBody.clear(); snakeDx = 1; snakeDy = 0;
+	}
+
+	private static void startSnake() {
+		resetSnakeAttempt(); snakeStarted = true;
+		snakeBody.add(4 * 16 + 8); snakeBody.add(4 * 16 + 7); snakeBody.add(4 * 16 + 6);
+		spawnSnakeApple(16, 9); ClientPlayNetworking.send(new MinigameEventPayload(2, 0));
+	}
+
+	private static void spawnSnakeApple(int cols, int rows) {
+		int candidate; do { candidate = (int)(Math.random() * cols * rows); } while (snakeBody.contains(candidate)); snakeApple = candidate;
+	}
+
+	private static int snakeBoardX(int x, int w) { return x + (w - 160) / 2; }
+	private static int snakeBoardY(int y) { return y + 78; }
+
+	private static boolean isSnakeHovered() {
+		Minecraft mc = Minecraft.getInstance(); int width = mc.getWindow().getGuiScaledWidth(), height = mc.getWindow().getGuiScaledHeight();
+		int panelW = Math.min(260, width - 24), panelH = Math.min(210, height - 24), x = 12, y = (height - panelH) / 2;
+		int bx = snakeBoardX(x, panelW), by = snakeBoardY(y);
+		return tabletMouseX >= bx && tabletMouseX < bx + 160 && tabletMouseY >= by && tabletMouseY < by + 90;
+	}
+
+	private static void tickSnake() {
+		if (++snakeTicks < 7) return; snakeTicks = 0;
+		int head = snakeBody.get(0), nx = head % 16 + snakeDx, ny = head / 16 + snakeDy;
+		if (nx < 0 || nx >= 16 || ny < 0 || ny >= 9) { snakeGameOver = true; return; }
+		int next = ny * 16 + nx; boolean eats = next == snakeApple;
+		if (snakeBody.contains(next) && !(next == snakeBody.get(snakeBody.size() - 1) && !eats)) { snakeGameOver = true; return; }
+		snakeBody.add(0, next);
+		if (eats) { snakeScore += snakeScore >= 7 ? 2 : 1; ClientPlayNetworking.send(new MinigameEventPayload(2, 1)); spawnSnakeApple(16, 9); }
+		else snakeBody.remove(snakeBody.size() - 1);
+	}
+
+	private static void turnSnake(boolean right) {
+		int dx = snakeDx, dy = snakeDy; if (right) { snakeDx = -dy; snakeDy = dx; } else { snakeDx = dy; snakeDy = -dx; }
+	}
+
+	private static void renderSnake(GuiGraphics gui, int x, int y, int w, int h) {
+		int bx = snakeBoardX(x, w), by = snakeBoardY(y); gui.fill(bx - 2, by - 2, bx + 162, by + 92, 0xFF142B36);
+		gui.drawString(Minecraft.getInstance().font, "Очки: " + snakeScore + " / 7", x + 17, y + 69, 0xFFFFFFFF, false);
+		if (!snakeStarted) { gui.drawCenteredString(Minecraft.getInstance().font, "ЗМЕЙКА", x + w / 2, by + 30, 0xFF55DDAA); gui.drawCenteredString(Minecraft.getInstance().font, "A / D — поворот", x + w / 2, by + 48, 0xFFFFFFFF); return; }
+		gui.fill(bx + (snakeApple % 16) * 10 + 2, by + (snakeApple / 16) * 10 + 2, bx + (snakeApple % 16) * 10 + 8, by + (snakeApple / 16) * 10 + 8, 0xFFFF5B55);
+		for (int i = 0; i < snakeBody.size(); i++) { int part = snakeBody.get(i), px = bx + (part % 16) * 10, py = by + (part / 16) * 10; gui.fill(px + 1, py + 1, px + 9, py + 9, i == 0 ? 0xFF9DEB9D : 0xFF4D9A63); }
+		if (snakeGameOver) { gui.fill(bx + 12, by + 28, bx + 148, by + 62, 0xD9000000); gui.drawCenteredString(Minecraft.getInstance().font, "ПОПЫТКА ОКОНЧЕНА", x + w / 2, by + 34, 0xFFFF7777); gui.drawCenteredString(Minecraft.getInstance().font, "ЛКМ — начать заново", x + w / 2, by + 48, 0xFFFFFFFF); }
+	}
+
+	private static void renderMiniGameTabs(GuiGraphics gui, int x, int y, int w, int mouseX, int mouseY) {
+		String[] labels = {"ШАРИК", "ПИЦЦА", "ЗМЕЙКА"};
+		for (int i = 0; i < 3; i++) { int bx = x + 9 + i * 80; boolean hover = mouseX >= bx && mouseX < bx + 76 && mouseY >= y + 42 && mouseY < y + 62; int color = miniGame == i ? 0xFF397B91 : hover ? 0xFF304B5B : 0xFF263B48; gui.fill(bx, y + 42, bx + 76, y + 62, color); gui.drawCenteredString(Minecraft.getInstance().font, labels[i], bx + 38, y + 48, 0xFFFFFFFF); }
+	}
+
 	private static int flappyLeft(int x) { return x + 10; }
 	private static int flappyRight(int x, int w) { return x + w - 10; }
 	private static int flappyTop(int y) { return y + 68; }
