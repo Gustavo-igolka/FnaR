@@ -375,8 +375,10 @@ public final class FnafCommands {
 			src.sendFailure(Component.literal("Точка игрового автомата Toy Freddy не задана. Встань рядом с автоматом и используй /fnaf toy-freddy set."));
 			return 0;
 		}
+		FnafData data = FnafData.get(src.getServer());
 		src.sendSuccess(() -> Component.literal("Точка игрового автомата Toy Freddy: "
-				+ point.getX() + " " + point.getY() + " " + point.getZ()), false);
+				+ point.getX() + " " + point.getY() + " " + point.getZ() + " | ИИ: " + data.toyFreddyAi
+				+ " | дедлайн: " + data.toyFreddyAi + " с до 6 AM"), false);
 		return 1;
 	}
 
