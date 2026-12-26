@@ -215,6 +215,8 @@ public final class FnafCommands {
 		try {
 			ServerPlayer player = src.getPlayerOrException();
 			StoryShopWorldManager.validateHub(FnafData.get(src.getServer()));
+			if (!StoryModeData.get(src.getServer()).getSelectedShop().isEmpty())
+				throw new IllegalStateException("Ты уже находишься в выбранном магазине. Сначала выйди из него.");
 			List<String> currentOffers = StoryModeData.get(src.getServer()).getShopOffers();
 			List<String> offers = currentOffers.isEmpty()
 					? StoryShopManager.generateOffers(src.getServer()) : currentOffers;
