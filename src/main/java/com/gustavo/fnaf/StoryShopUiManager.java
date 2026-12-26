@@ -52,11 +52,17 @@ public final class StoryShopUiManager {
 			}
 			if ("confirm_candidates".equals(action) && data.isRunActive()
 					&& data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
+				FnafData world = FnafData.get(player.getServer());
+				net.minecraft.core.BlockPos guardPost = StoryShopWorldManager.requireGuardPost(world);
+				if (world.toyFreddyAi > 0 && world.toyFreddyArcade == null)
+					throw new IllegalStateException("Сначала настрой точку игрового автомата Toy Freddy: /fnaf toy-freddy set.");
 				StoryModeManager.completeCandidateSelection(player.getServer());
-				player.sendSystemMessage(Component.literal("Состав ночи подтверждён: "
-						+ String.join(", ", data.getActiveAnimatronics())
-						+ ". Перейди на пост охраны и запусти /fnaf story night."));
-				send(player, "closed", "", "Состав ночи подтверждён.");
+				List<Animatronic> missing = StoryModeManager.startNight(player, guardPost);
+				player.sendSystemMessage(Component.literal("Ночь " + data.getRound() + " началась. Охранник: "
+						+ data.getGuardId() + ". Сложность: " + data.getDifficulty().id + "."));
+				if (!missing.isEmpty()) player.sendSystemMessage(Component.literal("Не найдены маршруты: "
+						+ String.join(", ", missing.stream().map(a -> a.id).toList())));
+				send(player, "closed", "", "Состав подтверждён. Ночь началась.");
 				return;
 			}
 			if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.SHOP
