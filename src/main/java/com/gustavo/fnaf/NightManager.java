@@ -151,7 +151,7 @@ public final class NightManager {
 		if (game != activeMinigame) return;
 		if (game == 4) {
 			if (event != 1 || !story.isMinigameUnlocked("cupcake") || cupcakeDestroyed) return;
-			if (nightTicks - cupcakeLastAcceptedClickTick < 1) return;
+			if (nightTicks - cupcakeLastAcceptedClickTick < 2) return;
 			if (cupcakeLastClickTick >= 0) {
 				int idleTicks = nightTicks - cupcakeLastClickTick;
 				if (idleTicks > 60) cupcakeClicks = Math.max(0, cupcakeClicks - (idleTicks - 60) / 20);
