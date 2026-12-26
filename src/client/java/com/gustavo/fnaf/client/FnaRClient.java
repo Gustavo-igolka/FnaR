@@ -989,14 +989,31 @@ public class FnaRClient implements ClientModInitializer {
 			gui.drawString(font, shopBalance, leftX + 10, leftY + 25, 0xFF80D8A7, false);
 			gui.fill(rightX, leftY, rightX + rightW, leftY + panelH, 0xEF17232C);
 			gui.fill(rightX, leftY, rightX + rightW, leftY + 3, 0xFFB88B54);
-			String vendorName = shopVendor.replace('_', ' ').toUpperCase(java.util.Locale.ROOT);
-			gui.drawCenteredString(font, vendorName, rightX + rightW / 2, leftY + 10, 0xFFFFD79A);
-			// Temporary portrait panel: the dedicated 3D seller models are a separate asset task.
-			int portraitX = rightX + rightW / 2 - 19;
-			gui.fill(portraitX + 10, leftY + 34, portraitX + 28, leftY + 52, 0xFFB88B54);
-			gui.fill(portraitX + 4, leftY + 54, portraitX + 34, leftY + 105, 0xFF354D5B);
-			gui.fill(portraitX, leftY + 64, portraitX + 4, leftY + 94, 0xFF354D5B);
-			gui.fill(portraitX + 34, leftY + 64, portraitX + 38, leftY + 94, 0xFF354D5B);
+			if ("guard_select".equals(shopView)) {
+				gui.drawCenteredString(font, "ЧЁРНАЯ КОМНАТА", rightX + rightW / 2, leftY + 14, 0xFFE0E0E0);
+				gui.drawCenteredString(font, "ВЫБОР ОХРАННИКА", rightX + rightW / 2, leftY + 38, 0xFF80D8A7);
+				gui.drawCenteredString(font, "Выбери персонажа для следующей ночи.", rightX + rightW / 2, leftY + 66, 0xFFB8D7E5);
+				gui.drawCenteredString(font, "Выбор сохраняется до следующей смены.", rightX + rightW / 2, leftY + 82, 0xFF9FB5C0);
+				String[] guards = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
+				for (int i = shopScroll; i < Math.min(guards.length, shopScroll + 5); i++) {
+					int y = leftY + 42 + (i - shopScroll) * 22;
+					boolean hover = mouseX >= leftX + 8 && mouseX <= leftX + leftW - 8 && mouseY >= y && mouseY < y + 20;
+					gui.fill(leftX + 8, y, leftX + leftW - 8, y + 20, hover ? 0xFF356477 : 0xFF263B48);
+					String[] parts = guards[i].split(" — ", 2);
+					String label = parts.length > 1 ? parts[1] : parts[0];
+					gui.drawString(font, font.plainSubstrByWidth(label, leftW - 26), leftX + 13, y + 6, 0xFFFFFFFF, false);
+				}
+				if (guards.length > 5) gui.drawString(font, "Колесо — прокрутка", leftX + 10, leftY + 153, 0xFF9FB5C0, false);
+			} else {
+				String vendorName = shopVendor.replace('_', ' ').toUpperCase(java.util.Locale.ROOT);
+				gui.drawCenteredString(font, vendorName, rightX + rightW / 2, leftY + 10, 0xFFFFD79A);
+				// Temporary portrait panel: the dedicated 3D seller models are a separate asset task.
+				int portraitX = rightX + rightW / 2 - 19;
+				gui.fill(portraitX + 10, leftY + 34, portraitX + 28, leftY + 52, 0xFFB88B54);
+				gui.fill(portraitX + 4, leftY + 54, portraitX + 34, leftY + 105, 0xFF354D5B);
+				gui.fill(portraitX, leftY + 64, portraitX + 4, leftY + 94, 0xFF354D5B);
+				gui.fill(portraitX + 34, leftY + 64, portraitX + 38, leftY + 94, 0xFF354D5B);
+			}
 			if ("menu".equals(shopView)) {
 				drawShopButton(gui, leftX + 10, leftY + 52, leftW - 20, "МАГАЗИН", mouseX, mouseY);
 				drawShopButton(gui, leftX + 10, leftY + 84, leftW - 20, "ПОГОВОРИТЬ", mouseX, mouseY);
@@ -1050,7 +1067,16 @@ public class FnaRClient implements ClientModInitializer {
 		public boolean mouseClicked(double mx, double my, int button) {
 			if (button != 0) return true;
 			int leftX = 18, leftY = height / 2 - 82, leftW = Math.min(190, width / 2 - 24);
-			if ("menu".equals(shopView)) {
+			if ("guard_select".equals(shopView)) {
+				String[] guards = shopItems.isEmpty() ? new String[0] : shopItems.split("\\n");
+				if (mx >= leftX + 8 && mx <= leftX + leftW - 8 && my >= leftY + 42 && my < leftY + 152) {
+					int index = shopScroll + (int)(my - (leftY + 42)) / 22;
+					if (index >= 0 && index < guards.length && index < shopScroll + 5) {
+						String id = guards[index].split(" — ", 2)[0].trim();
+						ClientPlayNetworking.send(new StoryShopActionPayload("guard", id));
+					}
+				}
+			} else if ("menu".equals(shopView)) {
 				if (mx >= leftX + 10 && mx <= leftX + leftW - 10) {
 					if (my >= leftY + 52 && my <= leftY + 78) ClientPlayNetworking.send(new StoryShopActionPayload("catalog", ""));
 					else if (my >= leftY + 84 && my <= leftY + 110) ClientPlayNetworking.send(new StoryShopActionPayload("talk", ""));
@@ -1072,7 +1098,7 @@ public class FnaRClient implements ClientModInitializer {
 
 		@Override
 		public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-			if ("catalog".equals(shopView)) {
+			if ("catalog".equals(shopView) || "guard_select".equals(shopView)) {
 				int count = shopItems.isEmpty() ? 0 : shopItems.split("\\n").length;
 				shopScroll = Math.max(0, Math.min(Math.max(0, count - 5), shopScroll + (vertical < 0 ? 1 : -1)));
 			}
