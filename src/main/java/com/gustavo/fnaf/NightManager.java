@@ -291,6 +291,7 @@ public final class NightManager {
 					if (story.isMinigameUnlocked(minigameIds[i])) unlockedMask |= 1 << i;
 				}
 				unlockedMask |= 1 << 8;
+				if (story.isMinigameUnlocked("sudoku")) unlockedMask |= 1 << 5;
 				ServerPlayNetworking.send(player, new MinigameUnlockPayload(unlockedMask));
 				player.displayClientMessage(Component.literal("§cКекс взорвался и уничтожен до конца ночи!"), false);
 			}
