@@ -58,6 +58,8 @@ public class FnaR implements ModInitializer {
 				(payload, ctx) -> NightManager.handleMinigameEvent(ctx.player(), payload.game(), payload.event()));
 		ServerPlayNetworking.registerGlobalReceiver(SudokuSubmitPayload.TYPE,
 				(payload, ctx) -> NightManager.handleSudokuSubmission(ctx.player(), payload.board()));
+		ServerPlayNetworking.registerGlobalReceiver(StoryShopActionPayload.TYPE,
+				(payload, ctx) -> StoryShopUiManager.handle(ctx.player(), payload.action(), payload.item()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> FnafCommands.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(NightManager::tick);
