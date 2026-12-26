@@ -140,7 +140,7 @@ public final class FnafCommands {
 		}
 		data.beginRun(guard, selectedDifficulty, false);
 		src.sendSuccess(() -> Component.literal("Story Mode начат: охранник " + guard + ", сложность " + difficulty
-				+ ", стартовый капитал " + selectedDifficulty.startingGlobalCoins + " ГМ. Следующий шаг: /fnaf story offer"), true);
+				+ ", стартовый капитал " + selectedDifficulty.startingGlobalCoins + " ГМ. Следующий шаг: /fnaf story shops"), true);
 		return 1;
 	}
 
