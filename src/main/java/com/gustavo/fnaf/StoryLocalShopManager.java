@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 /** Purchases and round-scoped stock for the Story Mode tablet shop. */
 public final class StoryLocalShopManager {
@@ -37,6 +38,55 @@ public final class StoryLocalShopManager {
 			if (item.id().equals("mimic_ball") && data.getLocalItemPurchaseHistory().isEmpty()) status += " [СНАЧАЛА КУПИ ДРУГОЙ ТОВАР]";
 			return item.id() + " — " + item.title() + " — " + price + " ЛМ" + status;
 		}).toList();
+	}
+
+	public static List<String> inventory(MinecraftServer server) {
+		StoryModeData data = requireNight(server);
+		List<String> items = data.getLocalItemInventory();
+		if (items.isEmpty()) return List.of("Инвентарь активных предметов пуст.");
+		List<String> result = new java.util.ArrayList<>();
+		for (int i = 0; i < items.size(); i++) {
+			String id = items.get(i);
+			String title = ITEMS.stream().filter(item -> item.id().equals(id)).map(Item::title).findFirst().orElse(id);
+			String detail = id.equals("golden_cupcake") ? " — накоплено " + data.getLocalItemValue(i) + " ЛМ"
+					: id.equals("trap") ? " — сработает автоматически при скримере" : "";
+			result.add((i + 1) + ". " + title + detail);
+		}
+		return result;
+	}
+
+	public static String use(MinecraftServer server, ServerPlayer player, int slot, String targetId) {
+		StoryModeData data = requireNight(server);
+		List<String> items = data.getLocalItemInventory();
+		int index = slot - 1;
+		if (index < 0 || index >= items.size()) throw new IllegalStateException("В этом слоте нет предмета.");
+		String id = items.get(index);
+		switch (id) {
+			case "golden_cupcake" -> {
+				int value = data.getLocalItemValue(index);
+				data.removeLocalItem(index);
+				data.addLocalCoins(value);
+				return "Золотой кекс обменян на " + value + " ЛМ.";
+			}
+			case "vanny_mask" -> {
+				if (!NightManager.activateVannyMask(player)) throw new IllegalStateException("Маска V.A.N.N.Y уже действует.");
+				data.removeLocalItem(index);
+				return "Маска V.A.N.N.Y активирована на 15 секунд.";
+			}
+			case "laser_doors" -> {
+				if (!NightManager.activateLaserDoors(player)) throw new IllegalStateException("Лазерные двери уже заблокированы.");
+				data.removeLocalItem(index);
+				return "Лазерные двери активированы на 15 секунд.";
+			}
+			case "trap" -> throw new IllegalStateException("Капкан срабатывает автоматически при скримере; вручную активировать его не нужно.");
+			case "deadcoin" -> {
+				if (targetId == null || targetId.isBlank()) throw new IllegalStateException("Укажи цель: /fnaf story tablet use " + slot + " <animatronic_id>.");
+				if (!NightManager.useDeadcoin(player, targetId)) throw new IllegalStateException("Этого аниматроника нельзя выбрать: он не активен, уже покинул игровую зону или указан неверный ID.");
+				data.removeLocalItem(index);
+				return "Дедкоин использован.";
+			}
+			default -> throw new IllegalStateException("Этот предмет не требует ручной активации.");
+		}
 	}
 
 	public static int buy(MinecraftServer server, String itemId) {
