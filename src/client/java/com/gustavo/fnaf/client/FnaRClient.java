@@ -626,7 +626,8 @@ public class FnaRClient implements ClientModInitializer {
 		if (mouseX < bx || mouseX >= bx + SUDOKU_CELL * 9 || mouseY < by || mouseY >= by + SUDOKU_CELL * 9) return false;
 		int col = ((int)mouseX - bx) / SUDOKU_CELL, row = ((int)mouseY - by) / SUDOKU_CELL;
 		int cell = row * 9 + col;
-		if (!sudokuGiven[cell] && !sudokuSubmitted) {
+		if (!sudokuGiven[cell]) {
+			sudokuSubmitted = false;
 			sudokuCells[cell] = sudokuSelectedDigit;
 			boolean full = true;
 			for (int value : sudokuCells) if (value == 0) { full = false; break; }
