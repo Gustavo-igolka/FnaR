@@ -48,7 +48,7 @@ public final class FnafCommands {
 						.then(Commands.literal("status").executes(c -> storyStatus(c.getSource())))
 						.then(Commands.literal("shops").executes(c -> storyShops(c.getSource())))
 						.then(Commands.literal("shop-ui").executes(c -> storyShopUi(c.getSource())))
-						.then(Commands.literal("guard-ui").executes(c -> storyGuardUi(c.getSource())))
+						.then(Commands.literal("selection-ui").executes(c -> storySelectionUi(c.getSource())))
 						.then(Commands.literal("shop")
 								.then(Commands.argument("vendor", StringArgumentType.word())
 										.executes(c -> storyChooseShop(c.getSource(), StringArgumentType.getString(c, "vendor")))))
@@ -196,9 +196,9 @@ public final class FnafCommands {
 		return 1;
 	}
 
-	private static int storyGuardUi(CommandSourceStack src) throws CommandSyntaxException {
+	private static int storySelectionUi(CommandSourceStack src) throws CommandSyntaxException {
 		try {
-			StoryShopUiManager.openGuardSelection(src.getPlayerOrException());
+			StoryShopUiManager.openCandidateSelection(src.getPlayerOrException());
 			return 1;
 		} catch (IllegalStateException ex) {
 			src.sendFailure(Component.literal(ex.getMessage()));
