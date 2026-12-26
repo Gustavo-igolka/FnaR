@@ -37,6 +37,7 @@ public final class FnafCommands {
 											.executes(c -> storyBegin(c.getSource(), StringArgumentType.getString(c, "guard"), StringArgumentType.getString(c, "difficulty"))))))
 						.then(Commands.literal("locations")
 								.then(Commands.literal("hub").executes(c -> storySetHub(c.getSource())))
+								.then(Commands.literal("guard-post").executes(c -> storySetGuardPost(c.getSource())))
 								.then(Commands.literal("door").then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
 										.executes(c -> storySetDoor(c.getSource(), IntegerArgumentType.getInteger(c, "slot")))))
 								.then(Commands.literal("room").then(Commands.argument("vendor", StringArgumentType.word())
@@ -154,6 +155,15 @@ public final class FnafCommands {
 		}
 	}
 
+
+	private static int storySetGuardPost(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer player = src.getPlayerOrException();
+		StoryShopWorldManager.setGuardPost(player);
+		BlockPos point = FnafData.get(src.getServer()).storyGuardPost;
+		src.sendSuccess(() -> Component.literal("Пост охраны Story Mode установлен: "
+				+ point.getX() + " " + point.getY() + " " + point.getZ()), true);
+		return 1;
+	}
 
 	private static int storySetHub(CommandSourceStack src) throws CommandSyntaxException {
 		ServerPlayer player = src.getPlayerOrException();
