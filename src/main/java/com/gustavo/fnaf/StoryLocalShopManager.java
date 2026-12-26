@@ -76,7 +76,8 @@ public final class StoryLocalShopManager {
 			}
 		}
 		if (sourceId == null) throw new IllegalStateException("Мимик бол нельзя купить первым товаром.");
-		Item source = ITEMS.stream().filter(value -> value.id().equals(sourceId)).findFirst()
+		final String selectedSourceId = sourceId;
+		Item source = ITEMS.stream().filter(value -> value.id().equals(selectedSourceId)).findFirst()
 				.orElseThrow(() -> new IllegalStateException("Последний товар нельзя скопировать."));
 		if (data.getLocalItemPurchaseCount("mimic_ball") >= purchaseLimit(data,
 				ITEMS.stream().filter(value -> value.id().equals("mimic_ball")).findFirst().orElseThrow()))
