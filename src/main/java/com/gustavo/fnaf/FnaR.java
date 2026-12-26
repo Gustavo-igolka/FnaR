@@ -19,6 +19,7 @@ import com.gustavo.fnaf.net.MinigameEventPayload;
 import com.gustavo.fnaf.net.MinigameUnlockPayload;
 import com.gustavo.fnaf.net.SudokuBoardPayload;
 import com.gustavo.fnaf.net.SudokuSubmitPayload;
+import com.gustavo.fnaf.net.StoryShopActionPayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -45,6 +46,8 @@ public class FnaR implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(MinigameUnlockPayload.TYPE, MinigameUnlockPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(SudokuBoardPayload.TYPE, SudokuBoardPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SudokuSubmitPayload.TYPE, SudokuSubmitPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(StoryShopActionPayload.TYPE, StoryShopActionPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(com.gustavo.fnaf.net.StoryShopStatePayload.TYPE, com.gustavo.fnaf.net.StoryShopStatePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
 				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
 		ServerPlayNetworking.registerGlobalReceiver(VentLurePlacePayload.TYPE,
