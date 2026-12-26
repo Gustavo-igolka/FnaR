@@ -87,6 +87,12 @@ public final class StoryShopManager {
 			new FreddyUpgrade("quarantine_1", "Карантин+", "Двери автоматически закрываются за последние 15 секунд ночи.", 16, "quarantine"),
 			new FreddyUpgrade("quarantine_2", "Карантин++", "Двери автоматически закрываются за последние 30 секунд ночи.", 25, "quarantine_1"));
 
+	private record BonnieMinigame(String id, String title, boolean winning, double easyPrice) {}
+	private static final List<BonnieMinigame> BONNIE_MINIGAMES = List.of(
+			new BonnieMinigame("minesweeper", "Сапёр", true, 15),
+			new BonnieMinigame("cupcake", "Кекс", true, 15),
+			new BonnieMinigame("sudoku", "Судоку", true, 15));
+
 	private record ChicaItem(String id, String title, double easyPrice, boolean slot) {}
 	private static final List<ChicaItem> CHICA_ITEMS = List.of(
 			new ChicaItem("super_clock", "Сверх-часы", 3, true),
@@ -103,6 +109,13 @@ public final class StoryShopManager {
 
 	public static List<String> catalog(MinecraftServer server) {
 		StoryModeData data = StoryModeData.get(server);
+		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.SHOP || data.getSelectedShop().isEmpty())
+			throw new IllegalStateException("Сначала выбери продавца в межраундовом магазине.");
+		if ("rockstar_bonnie".equals(data.getSelectedShop())) {
+			return BONNIE_MINIGAMES.stream().map(i -> i.id() + " — " + i.title() + " — "
+					+ formatPrice(price(data, i.easyPrice())) + (data.isMinigameUnlocked(i.id()) ? " [ОТКРЫТА]" : " [ЗАКРЫТА]"))
+					+ (i.winning() ? " — победная мини-игра" : " — рекордная мини-игра")).toList();
+		}
 		if ("rockstar_chica".equals(data.getSelectedShop())) {
 			return CHICA_ITEMS.stream().map(i -> i.id() + " — " + i.title() + " — "
 					+ formatPrice(price(data, i.easyPrice()))).toList();
@@ -134,6 +147,17 @@ public final class StoryShopManager {
 		StoryModeData data = StoryModeData.get(server);
 		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.SHOP)
 			throw new IllegalStateException("Покупки доступны только в межраундовом магазине.");
+		if ("rockstar_bonnie".equals(data.getSelectedShop())) {
+			BonnieMinigame item = BONNIE_MINIGAMES.stream().filter(i -> i.id().equals(itemId)).findFirst()
+					.orElseThrow(() -> new IllegalStateException("Неизвестная мини-игра Rockstar Bonnie: " + itemId));
+			if (data.isMinigameUnlocked(item.id()))
+				throw new IllegalStateException("Эта мини-игра уже открыта и не требует повторной покупки.");
+			double cost = price(data, item.easyPrice());
+			charge(data, cost);
+			data.unlockMinigame(item.id());
+			data.countVisitPurchase();
+			return cost;
+		}
 		if ("rockstar_chica".equals(data.getSelectedShop())) {
 			ChicaItem item = CHICA_ITEMS.stream().filter(i -> i.id().equals(itemId)).findFirst()
 					.orElseThrow(() -> new IllegalStateException("Неизвестный предмет: " + itemId));
@@ -157,7 +181,7 @@ public final class StoryShopManager {
 			data.countVisitPurchase();
 			return cost;
 		}
-		throw new IllegalStateException("Покупки пока подключены только для Rockstar Freddy и Rockstar Chica.");
+		throw new IllegalStateException("Покупки пока подключены только для Rockstar Freddy, Rockstar Bonnie и Rockstar Chica.");
 	}
 
 	private static void charge(StoryModeData data, double cost) {
