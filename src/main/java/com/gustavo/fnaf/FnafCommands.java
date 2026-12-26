@@ -194,8 +194,7 @@ public final class FnafCommands {
 	private static int storyShops(CommandSourceStack src) throws CommandSyntaxException {
 		try {
 			ServerPlayer player = src.getPlayerOrException();
-			if (FnafData.get(src.getServer()).storyShopHub == null)
-				throw new IllegalStateException("Сначала настрой хаб: /fnaf story locations hub.");
+			StoryShopWorldManager.validateHub(FnafData.get(src.getServer()));
 			List<String> offers = StoryShopManager.generateOffers(src.getServer());
 			StoryShopWorldManager.sendToHub(player);
 			src.sendSuccess(() -> Component.literal("Три двери открыты для продавцов: " + String.join(", ", offers)
@@ -232,10 +231,9 @@ public final class FnafCommands {
 		}
 	}
 
-	private static int storyLeaveShop(CommandSourceStack src) {
+	private static int storyLeaveShop(CommandSourceStack src) throws CommandSyntaxException {
 		try {
-			StoryShopManager.leave(src.getServer());
-			src.sendSuccess(() -> Component.literal("Магазин закрыт. Теперь можно формировать квоту аниматроников: /fnaf story offer."), true);
+			StoryShopWorldManager.leaveShop(src.getPlayerOrException());
 			return 1;
 		} catch (IllegalStateException ex) {
 			src.sendFailure(Component.literal(ex.getMessage()));
