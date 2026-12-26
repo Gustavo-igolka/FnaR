@@ -46,6 +46,11 @@ public final class FnafCommands {
 						.then(Commands.literal("buy")
 								.then(Commands.argument("item", StringArgumentType.word())
 										.executes(c -> storyShopBuy(c.getSource(), StringArgumentType.getString(c, "item")))))
+						.then(Commands.literal("tablet")
+								.then(Commands.literal("catalog").executes(c -> storyTabletCatalog(c.getSource())))
+								.then(Commands.literal("buy")
+										.then(Commands.argument("item", StringArgumentType.word())
+												.executes(c -> storyTabletBuy(c.getSource(), StringArgumentType.getString(c, "item"))))))
 						.then(Commands.literal("offer").executes(c -> storyOffer(c.getSource())))
 						.then(Commands.literal("choose")
 								.then(Commands.argument("animatronic", StringArgumentType.word()).suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("bonnie", "chica", "freddy", "foxy", "golden_freddy", "endo_01"), builder))
@@ -183,6 +188,29 @@ public final class FnafCommands {
 			double cost = StoryShopManager.buy(src.getServer(), item);
 			src.sendSuccess(() -> Component.literal("Покупка совершена за "
 					+ String.format(java.util.Locale.ROOT, "%.1f", cost) + " ГМ."), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyTabletCatalog(CommandSourceStack src) {
+		try {
+			for (String line : StoryLocalShopManager.catalog(src.getServer())) {
+				src.sendSuccess(() -> Component.literal(line), false);
+			}
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyTabletBuy(CommandSourceStack src, String item) {
+		try {
+			int cost = StoryLocalShopManager.buy(src.getServer(), item);
+			src.sendSuccess(() -> Component.literal("Товар куплен за " + cost + " ЛМ."), true);
 			return 1;
 		} catch (IllegalStateException ex) {
 			src.sendFailure(Component.literal(ex.getMessage()));
