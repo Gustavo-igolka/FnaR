@@ -14,6 +14,7 @@ import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
 import com.gustavo.fnaf.net.VentLurePlacePayload;
 import com.gustavo.fnaf.net.VannyMaskPayload;
+import com.gustavo.fnaf.net.FlappyPointPayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -30,6 +31,7 @@ public class FnaR implements ModInitializer {
 		ModRegistry.init();
 		PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(VentLurePlacePayload.TYPE, VentLurePlacePayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(FlappyPointPayload.TYPE, FlappyPointPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(GuardStatePayload.TYPE, GuardStatePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(MaskStatePayload.TYPE, MaskStatePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(CameraViewPayload.TYPE, CameraViewPayload.CODEC);
@@ -39,6 +41,8 @@ public class FnaR implements ModInitializer {
 				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
 		ServerPlayNetworking.registerGlobalReceiver(VentLurePlacePayload.TYPE,
 				(payload, ctx) -> NightManager.placeVentLure(ctx.player(), payload.cell()));
+		ServerPlayNetworking.registerGlobalReceiver(FlappyPointPayload.TYPE,
+				(payload, ctx) -> NightManager.rewardFlappyPoint(ctx.player()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> FnafCommands.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(NightManager::tick);
