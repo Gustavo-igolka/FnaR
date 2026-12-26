@@ -99,7 +99,8 @@ public final class StoryShopUiManager {
 		} catch (IllegalStateException ex) {
 			StoryModeData data = StoryModeData.get(player.getServer());
 			if (data.isRunActive() && data.getStage() == StoryModeData.Stage.ANIMATRONIC_SELECTION) {
-				openGuardSelection(player);
+				if (!data.getCurrentCandidates().isEmpty()) sendCandidateSelection(player, ex.getMessage());
+				else openGuardSelection(player);
 			} else {
 				send(player, "menu", "", ex.getMessage());
 			}
