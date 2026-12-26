@@ -1,0 +1,109 @@
+package com.gustavo.fnaf;
+
+import java.util.List;
+import java.util.Set;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Physical routing for the Story Mode three-door hub and individual vendor rooms. */
+public final class StoryShopWorldManager {
+	private StoryShopWorldManager() {}
+
+	public static void setHub(ServerPlayer player) {
+		FnafData data = FnafData.get(player.getServer());
+		data.storyShopHub = player.blockPosition();
+		data.setDirty();
+	}
+
+	public static void setDoor(ServerPlayer player, int slot) {
+		FnafData data = FnafData.get(player.getServer());
+		data.storyShopDoors[slot - 1] = player.blockPosition();
+		data.setDirty();
+	}
+
+	public static void setVendorPoint(ServerPlayer player, String vendor, boolean entry) {
+		FnafData data = FnafData.get(player.getServer());
+		(entry ? data.storyShopEntries : data.storyShopExits).put(vendor, player.blockPosition());
+		data.setDirty();
+	}
+
+	public static String info(ServerPlayer player) {
+		FnafData data = FnafData.get(player.getServer());
+		StringBuilder out = new StringBuilder("Story Mode locations:");
+		out.append("\nHub: ").append(pos(data.storyShopHub));
+		for (int i = 0; i < 3; i++) out.append("\nDoor ").append(i + 1).append(": ").append(pos(data.storyShopDoors[i]));
+		for (String vendor : List.of("rockstar_freddy", "rockstar_bonnie", "rockstar_chica",
+				"rockstar_foxy", "spring_bonnie", "fredbear", "nightmare", "fazent",
+				"glitchtrap", "candy_cadet", "el_chip")) {
+			if (data.storyShopEntries.containsKey(vendor) || data.storyShopExits.containsKey(vendor)) {
+				out.append("\n").append(vendor).append(" entry=").append(pos(data.storyShopEntries.get(vendor)))
+						.append(" exit=").append(pos(data.storyShopExits.get(vendor)));
+			}
+		}
+		return out.toString();
+	}
+
+	private static String pos(BlockPos pos) { return pos == null ? "не задана" : pos.getX()+", "+pos.getY()+", "+pos.getZ(); }
+
+	public static void teleport(ServerPlayer player, BlockPos pos) {
+		player.teleportTo(player.serverLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
+				Set.of(), player.getYRot(), player.getXRot());
+	}
+
+	public static void sendToHub(ServerPlayer player) {
+		FnafData data = FnafData.get(player.getServer());
+		if (data.storyShopHub == null) throw new IllegalStateException("Не задан хаб Story Mode. Используй /fnaf story locations hub.");
+		teleport(player, data.storyShopHub);
+	}
+
+	/** Called by Fabric's block-use callback; only the three configured blocks are interactive. */
+	public static boolean useDoor(ServerPlayer player, BlockPos clicked) {
+		StoryModeData story = StoryModeData.get(player.getServer());
+		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.SHOP
+				|| !story.getSelectedShop().isEmpty() || story.getShopOffers().size() != 3) return false;
+		FnafData world = FnafData.get(player.getServer());
+		for (int i = 0; i < world.storyShopDoors.length; i++) {
+			BlockPos door = world.storyShopDoors[i];
+			if (door == null || !door.equals(clicked)) continue;
+			String vendor = story.getShopOffers().get(i);
+			BlockPos entry = world.storyShopEntries.get(vendor);
+			if (entry == null) {
+				player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+						"Не настроен вход в комнату продавца " + vendor + ". Используй /fnaf story locations room " + vendor + " entry."));
+				return true;
+			}
+			try {
+				StoryShopManager.choose(player.getServer(), vendor);
+				teleport(player, entry);
+				StoryShopUiManager.open(player);
+			} catch (IllegalStateException ex) {
+				player.sendSystemMessage(net.minecraft.network.chat.Component.literal(ex.getMessage()));
+			}
+			return true;
+		}
+		return false;
+	}
+
+	public static void leaveShop(ServerPlayer player) {
+		StoryModeData story = StoryModeData.get(player.getServer());
+		String vendor = story.getSelectedShop();
+		FnafData world = FnafData.get(player.getServer());
+		BlockPos exit = world.storyShopExits.get(vendor);
+		if (exit == null) throw new IllegalStateException("Не настроен выход из комнаты " + vendor
+				+ ". Используй /fnaf story locations room " + vendor + " exit.");
+		StoryShopManager.leave(player.getServer());
+		teleport(player, exit);
+		StoryShopUiManager.openGuardSelection(player);
+	}
+
+	public static void selectGuard(ServerPlayer player, String guard) {
+		StoryModeData data = StoryModeData.get(player.getServer());
+		if (!data.setGuardForNight(guard)) throw new IllegalStateException("Этот охранник недоступен для текущего выбора.");
+		player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Охранник на ночь выбран: " + guard + "."));
+	}
+
+	public static List<String> unlockedGuards(ServerPlayer player) {
+		return StoryModeData.get(player.getServer()).getUnlockedGuards().stream().sorted().toList();
+	}
+}
