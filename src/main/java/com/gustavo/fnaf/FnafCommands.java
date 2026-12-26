@@ -124,7 +124,7 @@ public final class FnafCommands {
 										.executes(c -> clear(c, IntegerArgumentType.getInteger(c, "route")))))));
 	}
 
-	private static int storyBegin(CommandSourceStack src, String guard, String difficulty) {
+	private static int storyBegin(CommandSourceStack src, String guard, String difficulty) throws CommandSyntaxException {
 		StoryModeData data = StoryModeData.get(src.getServer());
 		StoryModeData.Difficulty selectedDifficulty = StoryModeData.Difficulty.byId(difficulty);
 		if (selectedDifficulty == null) {
@@ -139,10 +139,19 @@ public final class FnafCommands {
 			src.sendFailure(Component.literal("Уже есть активный забег. Используй /fnaf story abort, чтобы сбросить его."));
 			return 0;
 		}
-		data.beginRun(guard, selectedDifficulty, false);
-		src.sendSuccess(() -> Component.literal("Story Mode начат: охранник " + guard + ", сложность " + difficulty
-				+ ", стартовый капитал " + selectedDifficulty.startingGlobalCoins + " ГМ. Следующий шаг: /fnaf story shops"), true);
-		return 1;
+		try {
+			StoryShopWorldManager.validateHub(FnafData.get(src.getServer()));
+			ServerPlayer player = src.getPlayerOrException();
+			data.beginRun(guard, selectedDifficulty, false);
+			List<String> offers = StoryShopManager.generateOffers(src.getServer());
+			StoryShopWorldManager.sendToHub(player);
+			src.sendSuccess(() -> Component.literal("Story Mode начат. Перед тобой три двери: "
+					+ String.join(", ", offers) + ". ПКМ по двери, чтобы войти к продавцу."), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
 	}
 
 
@@ -206,7 +215,8 @@ public final class FnafCommands {
 		try {
 			ServerPlayer player = src.getPlayerOrException();
 			StoryShopWorldManager.validateHub(FnafData.get(src.getServer()));
-			List<String> offers = StoryShopManager.generateOffers(src.getServer());
+			List<String> offers = StoryModeData.get(src.getServer()).getShopOffers();
+			if (offers.isEmpty()) offers = StoryShopManager.generateOffers(src.getServer());
 			StoryShopWorldManager.sendToHub(player);
 			src.sendSuccess(() -> Component.literal("Три двери открыты для продавцов: " + String.join(", ", offers)
 					+ ". ПКМ по одной из настроенных дверей, чтобы войти."), false);
