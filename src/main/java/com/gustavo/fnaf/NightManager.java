@@ -274,6 +274,7 @@ public final class NightManager {
 			unfreeze(guard);
 			ServerPlayNetworking.send(guard, new GuardStatePayload(false));
 			ServerPlayNetworking.send(guard, new MaskStatePayload(false));
+			ServerPlayNetworking.send(guard, new VannyMaskPayload(false));
 			ServerPlayNetworking.send(guard, new CameraViewPayload(false, -1));
 		}
 		clearFlashlightLights();
