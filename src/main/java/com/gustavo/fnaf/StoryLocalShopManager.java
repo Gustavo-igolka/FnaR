@@ -97,11 +97,11 @@ public final class StoryLocalShopManager {
 		switch (item.id()) {
 			case "rewind" -> NightManager.rewindOneHour();
 			case "battery" -> NightManager.restoreBatteryTenPercent();
-			case "warped_clock" -> NightManager.skipOneHour();
+			case "warped_clock" -> { data.recordLocalItemPurchase(item.id()); NightManager.skipOneHour(); }
 			case "dry_shrub_jar" -> data.recordLocalItemPurchase(item.id());
 			default -> data.addLocalItem(item.id());
 		}
-		if (item.instant() && !item.id().equals("dry_shrub_jar")) data.recordLocalItemPurchase(item.id());
+		if (item.instant() && !item.id().equals("dry_shrub_jar") && !item.id().equals("warped_clock")) data.recordLocalItemPurchase(item.id());
 	}
 
 	private static boolean usesSlot(String id) {
@@ -117,7 +117,7 @@ public final class StoryLocalShopManager {
 
 	private static int purchaseLimit(StoryModeData data, Item item) {
 		int bonus = data.ownsStoryUpgrade("extra_gift_1") ? 2 : data.ownsStoryUpgrade("extra_gift") ? 1 : 0;
-		return item.id().equals("dry_shrub_jar") || item.id().equals("mimic_ball") ? item.limit() : item.limit() + bonus;
+		return item.id().equals("dry_shrub_jar") ? item.limit() : item.limit() + bonus;
 	}
 
 	private static int discountedPrice(StoryModeData data, int base) {
