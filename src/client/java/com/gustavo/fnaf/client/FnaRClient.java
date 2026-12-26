@@ -11,6 +11,7 @@ import com.gustavo.fnaf.net.VentMapPayload;
 import com.gustavo.fnaf.net.VentLurePlacePayload;
 import com.gustavo.fnaf.net.VannyMaskPayload;
 import com.gustavo.fnaf.net.FlappyPointPayload;
+import com.gustavo.fnaf.net.MinigameEventPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -52,6 +53,15 @@ public class FnaRClient implements ClientModInitializer {
 	private static float flappyObstacleX = 0.0F;
 	private static float flappyGapCenter = 0.0F;
 	private static int flappyScore = 0;
+	private static int miniGame = 0;
+	private static boolean pizzaStarted = false, pizzaGameOver = false, pizzaMouthOpen = false, pizzaItemActive = false, pizzaItemBomb = false;
+	private static int pizzaScore = 0, pizzaSpawnTicks = 0;
+	private static float pizzaItemX = 0.0F, pizzaItemY = 0.0F;
+	private static double pizzaMouthX = 0.0;
+	private static int snakeScore = 0, snakeTicks = 0, snakeDx = 1, snakeDy = 0, snakeApple = 0;
+	private static boolean snakeStarted = false, snakeGameOver = false;
+	private static int tabletMouseX = 0, tabletMouseY = 0;
+	private static final java.util.ArrayList<Integer> snakeBody = new java.util.ArrayList<>();
 	private static int ventConfiguredMask = 0;
 	private static int ventOccupiedMask = 0;
 	private static String ventOccupantIcons = "---------------";
@@ -115,7 +125,7 @@ public class FnaRClient implements ClientModInitializer {
 
 	private static void setTabletOpen(boolean open) {
 		if (tabletOpen == open) return;
-		if (!open) resetFlappyAttempt();
+		if (!open) resetCurrentMinigame();
 		tabletOpen = open;
 		Minecraft mc = Minecraft.getInstance();
 		if (open) mc.setScreen(new TabletScreen());
@@ -165,13 +175,17 @@ public class FnaRClient implements ClientModInitializer {
 			net.minecraft.world.entity.Entity camera = mc.level.getEntity(cameraEntityId);
 			if (camera != null && mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
 		}
-		if (tabletOpen && tabletPage == 2 && flappyStarted && !flappyGameOver) tickFlappy(mc);
+		if (tabletOpen && tabletPage == 2) {
+			if (miniGame == 0 && flappyStarted && !flappyGameOver) tickFlappy(mc);
+			else if (miniGame == 1 && pizzaStarted && !pizzaGameOver) tickPizza();
+			else if (miniGame == 2 && snakeStarted && !snakeGameOver) tickSnake();
+		}
 
 		long window = mc.getWindow().getWindow();
 		for (int i = 0; i < KEYS.length; i++) {
 			boolean down = InputConstants.isKeyDown(window, KEYS[i]);
 			if (down && !wasDown[i]) {
-				if (!(i == 2 && tabletOpen)) ClientPlayNetworking.send(new ActionPayload(KEY_ACTIONS[i]));
+				if (!(i == 2 && tabletOpen) && !(tabletOpen && tabletPage == 2 && miniGame == 2 && isSnakeHovered() && i < 2)) ClientPlayNetworking.send(new ActionPayload(KEY_ACTIONS[i]));
 			}
 			wasDown[i] = down;
 		}
@@ -223,6 +237,8 @@ public class FnaRClient implements ClientModInitializer {
 
 	private static void renderTablet(GuiGraphics gui, int mouseX, int mouseY) {
 		if (!guard || !tabletOpen) return;
+		tabletMouseX = mouseX;
+		tabletMouseY = mouseY;
 		int w = gui.guiWidth();
 		int h = gui.guiHeight();
 		int panelW = Math.min(260, w - 24);
@@ -274,14 +290,17 @@ public class FnaRClient implements ClientModInitializer {
 			gui.drawCenteredString(Minecraft.getInstance().font, "Вперёд →", x + panelW - 65, by + 10, 0xFFFFFFFF);
 			gui.drawCenteredString(Minecraft.getInstance().font, "Также работают клавиши ← / →", x + panelW / 2, y + 151, 0xFFB8D7E5);
 		} else {
-			renderFlappy(gui, x, y, panelW, panelH);
+			renderMiniGameTabs(gui, x, y, panelW, mouseX, mouseY);
+			if (miniGame == 0) renderFlappy(gui, x, y, panelW, panelH);
+			else if (miniGame == 1) renderPizza(gui, x, y, panelW, panelH);
+			else renderSnake(gui, x, y, panelW, panelH);
 		}
 	}
 
 
 	private static int flappyLeft(int x) { return x + 10; }
 	private static int flappyRight(int x, int w) { return x + w - 10; }
-	private static int flappyTop(int y) { return y + 48; }
+	private static int flappyTop(int y) { return y + 68; }
 	private static int flappyBottom(int y, int h) { return y + h - 28; }
 
 	private static void resetFlappyAttempt() {
@@ -292,11 +311,24 @@ public class FnaRClient implements ClientModInitializer {
 		flappyVelocity = 0.0F;
 	}
 
+	private static void resetCurrentMinigame() {
+		if (miniGame == 0) resetFlappyAttempt();
+		else if (miniGame == 1) { resetPizzaAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(1, 0)); }
+		else { resetSnakeAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(2, 0)); }
+	}
+
+	private static void setMiniGame(int game) {
+		if (miniGame == game) return;
+		resetCurrentMinigame();
+		miniGame = game;
+	}
+
 	private static void setTabletPage(int page) {
 		int nextPage = Math.max(0, Math.min(2, page));
-		if (tabletPage == 2 && nextPage != 2) resetFlappyAttempt();
+		if (tabletPage == 2 && nextPage != 2) resetCurrentMinigame();
 		tabletPage = nextPage;
 		if (tabletPage == 1) ClientPlayNetworking.send(new ActionPayload(9));
+		else if (tabletPage == 2) ClientPlayNetworking.send(new ActionPayload(10));
 		else ClientPlayNetworking.send(new ActionPayload(8));
 	}
 
