@@ -37,6 +37,7 @@ public final class FnafCommands {
 											.executes(c -> storyBegin(c.getSource(), StringArgumentType.getString(c, "guard"), StringArgumentType.getString(c, "difficulty"))))))
 						.then(Commands.literal("status").executes(c -> storyStatus(c.getSource())))
 						.then(Commands.literal("shops").executes(c -> storyShops(c.getSource())))
+						.then(Commands.literal("shop-ui").executes(c -> storyShopUi(c.getSource())))
 						.then(Commands.literal("shop")
 								.then(Commands.argument("vendor", StringArgumentType.word())
 										.executes(c -> storyChooseShop(c.getSource(), StringArgumentType.getString(c, "vendor")))))
@@ -134,7 +135,7 @@ public final class FnafCommands {
 	}
 
 
-	private static int storyShops(CommandSourceStack src) {
+	private static int storyShopUi(CommandSourceStack src) throws CommandSyntaxException {\n\t\ttry {\n\t\t\tStoryShopUiManager.open(src.getPlayerOrException());\n\t\t\treturn 1;\n\t\t} catch (IllegalStateException ex) {\n\t\t\tsrc.sendFailure(Component.literal(ex.getMessage()));\n\t\t\treturn 0;\n\t\t}\n\t}\n\n\tprivate static int storyShops(CommandSourceStack src) {
 		try {
 			List<String> offers = StoryShopManager.generateOffers(src.getServer());
 			src.sendSuccess(() -> Component.literal("Продавцы на выбор: " + String.join(", ", offers)
