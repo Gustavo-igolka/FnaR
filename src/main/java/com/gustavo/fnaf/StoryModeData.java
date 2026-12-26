@@ -261,6 +261,12 @@ public final class StoryModeData extends SavedData {
 		return true;
 	}
 
+	public boolean deselectCandidate(String id) {
+		if (id == null || !currentSelection.remove(id)) return false;
+		setDirty();
+		return true;
+	}
+
 	public void completeAnimatronicSelection() {
 		for (String id : currentSelection) {
 			activeAnimatronics.add(id);
