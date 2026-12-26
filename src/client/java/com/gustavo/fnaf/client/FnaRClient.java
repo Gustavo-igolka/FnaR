@@ -1091,7 +1091,7 @@ public class FnaRClient implements ClientModInitializer {
 			int bottom = topY + panelH - 25;
 			InventoryScreen.renderEntityInInventoryFollowsMouse(gui,
 					centerX - 42, top, centerX + 42, bottom,
-					48, (float) mouseY, (float) mouseX, shopPreviewEntity);
+					48, (float) mouseX, (float) mouseY, 0.0F, shopPreviewEntity);
 		}
 
 		private int shopHoveredRow(double mx, double my, int x, int y, int w, int count) {
