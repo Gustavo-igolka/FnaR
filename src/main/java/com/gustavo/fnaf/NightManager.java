@@ -86,6 +86,10 @@ public final class NightManager {
 	private static int lastPizzaEventTick = -1000;
 	private static int snakeScore = 0;
 	private static int lastSnakeEventTick = -1000;
+	private static int cupcakeClicks = 0;
+	private static int cupcakeLastClickTick = -1000;
+	private static int cupcakeLastAcceptedClickTick = -1000;
+	private static boolean cupcakeDestroyed = false;
 	private static ArmorStand cameraAnchor;
 	private static int cameraIndex = 0;
 	private static final List<BlockPos> flashlightLights = new ArrayList<>();
@@ -130,20 +134,48 @@ public final class NightManager {
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
 
 		if (event == 3) {
-			if (game < 0 || game > 3) return;
+			if (game < 0 || game > 4) return;
 			activeMinigame = game;
 			pizzaScore = 0; pizzaCoinProgress = 0; snakeScore = 0;
 			lastPizzaEventTick = nightTicks; lastSnakeEventTick = nightTicks;
 			minesweeperStartTick = nightTicks; minesweeperRewarded = false;
 			int unlockedMask = 0;
-			String[] minigameIds = {"flappy", "pizza", "snake", "minesweeper"};
+			String[] minigameIds = {"flappy", "pizza", "snake", "minesweeper", "cupcake"};
 			for (int i = 0; i < minigameIds.length; i++) {
 				if (story.isMinigameUnlocked(minigameIds[i])) unlockedMask |= 1 << i;
 			}
+			if (cupcakeDestroyed) unlockedMask |= 1 << 8;
 			ServerPlayNetworking.send(player, new MinigameUnlockPayload(unlockedMask));
 			return;
 		}
 		if (game != activeMinigame) return;
+		if (game == 4) {
+			if (event != 1 || !story.isMinigameUnlocked("cupcake") || cupcakeDestroyed) return;
+			if (nightTicks - cupcakeLastAcceptedClickTick < 1) return;
+			if (cupcakeLastClickTick >= 0) {
+				int idleTicks = nightTicks - cupcakeLastClickTick;
+				if (idleTicks > 60) cupcakeClicks = Math.max(0, cupcakeClicks - (idleTicks - 60) / 20);
+			}
+			cupcakeLastClickTick = nightTicks;
+			cupcakeLastAcceptedClickTick = nightTicks;
+			cupcakeClicks++;
+			if (cupcakeClicks % 3 == 0) {
+				story.addLocalCoins(1);
+				player.displayClientMessage(Component.literal("§a+1 ЛМ §7(Кекс)"), true);
+			}
+			if (cupcakeClicks >= 27) {
+				cupcakeDestroyed = true;
+				int unlockedMask = 0;
+				String[] minigameIds = {"flappy", "pizza", "snake", "minesweeper", "cupcake"};
+				for (int i = 0; i < minigameIds.length; i++) {
+					if (story.isMinigameUnlocked(minigameIds[i])) unlockedMask |= 1 << i;
+				}
+				unlockedMask |= 1 << 8;
+				ServerPlayNetworking.send(player, new MinigameUnlockPayload(unlockedMask));
+				player.displayClientMessage(Component.literal("§cКекс взорвался и уничтожен до конца ночи!"), false);
+			}
+			return;
+		}
 		if (game == 3) {
 			if (event == 0) {
 				minesweeperStartTick = nightTicks;
@@ -321,11 +353,19 @@ public final class NightManager {
 		nightTicks = 0;
 		lastFlappyRewardTick = -1000;
 		activeMinigame = 0;
+		cupcakeClicks = 0;
+		cupcakeLastClickTick = -1000;
+		cupcakeLastAcceptedClickTick = -1000;
+		cupcakeDestroyed = false;
 		pizzaScore = 0;
 		pizzaCoinProgress = 0;
 		lastPizzaEventTick = -1000;
 		snakeScore = 0;
 		lastSnakeEventTick = -1000;
+		cupcakeClicks = 0;
+		cupcakeLastClickTick = -1000;
+		cupcakeLastAcceptedClickTick = -1000;
+		cupcakeDestroyed = false;
 		laserDoorsTicks = 0;
 		vannyMaskTicks = 0;
 		PlayerActionTracker.reset();
