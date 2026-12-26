@@ -77,6 +77,11 @@ public final class NightManager {
 	private static double power = 100.0;
 	private static int nightTicks = 0;
 	private static int lastFlappyRewardTick = -1000;
+	private static int pizzaScore = 0;
+	private static int pizzaCoinProgress = 0;
+	private static int lastPizzaEventTick = -1000;
+	private static int snakeScore = 0;
+	private static int lastSnakeEventTick = -1000;
 	private static ArmorStand cameraAnchor;
 	private static int cameraIndex = 0;
 	private static final List<BlockPos> flashlightLights = new ArrayList<>();
@@ -105,12 +110,61 @@ public final class NightManager {
 	/** Pays one local coin for a Flappy obstacle, with server-side Story Mode and rate checks. */
 	public static void rewardFlappyPoint(ServerPlayer player) {
 		if (!running || storyRoster == null || guard == null || level == null || !tabletOpen) return;
-		if (!guard.getUUID().equals(player.getUUID()) || nightTicks - lastFlappyRewardTick < 60) return;
+		if (!guard.getUUID().equals(player.getUUID()) || tabletPage != 2 || nightTicks - lastFlappyRewardTick < 60) return;
 		StoryModeData story = StoryModeData.get(level.getServer());
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
 		lastFlappyRewardTick = nightTicks;
 		story.addLocalCoins(1);
 		player.displayClientMessage(Component.literal("§a+1 ЛМ §7(Прыжки с шариком)"), true);
+	}
+
+	/** Handles minigame events on the server; clients report events, never currency amounts. */
+	public static void handleMinigameEvent(ServerPlayer player, int game, int event) {
+		if (!running || storyRoster == null || guard == null || level == null || !tabletOpen || tabletPage != 2
+				|| !guard.getUUID().equals(player.getUUID())) return;
+		StoryModeData story = StoryModeData.get(level.getServer());
+		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
+
+		if (game == 1) {
+			if (event == 0) {
+				pizzaScore = 0;
+				pizzaCoinProgress = 0;
+				lastPizzaEventTick = nightTicks;
+				return;
+			}
+			if (event == 2) {
+				pizzaScore = 0;
+				pizzaCoinProgress = 0;
+				lastPizzaEventTick = nightTicks;
+				return;
+			}
+			if (event != 1 || nightTicks - lastPizzaEventTick < 8) return;
+			lastPizzaEventTick = nightTicks;
+			int points = pizzaScore >= 50 ? 2 : 1;
+			pizzaScore += points;
+			pizzaCoinProgress += points;
+			int coins = 0;
+			while (pizzaCoinProgress >= 5) {
+				pizzaCoinProgress -= 5;
+				coins++;
+			}
+			if (coins > 0) {
+				story.addLocalCoins(coins);
+				player.displayClientMessage(Component.literal("§a+" + coins + " ЛМ §7(Поедание пиццы)"), true);
+			}
+		} else if (game == 2) {
+			if (event == 0) {
+				snakeScore = 0;
+				lastSnakeEventTick = nightTicks;
+				return;
+			}
+			if (event != 1 || nightTicks - lastSnakeEventTick < 6) return;
+			lastSnakeEventTick = nightTicks;
+			int points = snakeScore >= 7 ? 2 : 1;
+			snakeScore += points;
+			story.addLocalCoins(points);
+			player.displayClientMessage(Component.literal("§a+" + points + " ЛМ §7(Змейка)"), true);
+		}
 	}
 
 	public static void setHourSeconds(int s) { hourSeconds = s; }
@@ -234,6 +288,11 @@ public final class NightManager {
 		cameraIndex = 0;
 		nightTicks = 0;
 		lastFlappyRewardTick = -1000;
+		pizzaScore = 0;
+		pizzaCoinProgress = 0;
+		lastPizzaEventTick = -1000;
+		snakeScore = 0;
+		lastSnakeEventTick = -1000;
 		laserDoorsTicks = 0;
 		vannyMaskTicks = 0;
 		PlayerActionTracker.reset();
@@ -374,6 +433,7 @@ public final class NightManager {
 			case 7 -> toggleTablet();
 			case 8 -> showVentilationPage();
 			case 9 -> showCamerasPage();
+			case 10 -> showMinigamesPage();
 			default -> { }
 		}
 		ServerPlayNetworking.send(p, new MaskStatePayload(mask));
@@ -433,6 +493,12 @@ public final class NightManager {
 		tabletPage = 0;
 		disableCameras();
 		sendVentMap();
+	}
+
+	private static void showMinigamesPage() {
+		if (!tabletOpen) return;
+		tabletPage = 2;
+		disableCameras();
 	}
 
 	private static void sendVentMap() {
