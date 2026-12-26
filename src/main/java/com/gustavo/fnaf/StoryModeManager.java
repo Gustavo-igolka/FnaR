@@ -107,6 +107,14 @@ public final class StoryModeManager {
 				: difficulty.laterRoundQuota;
 	}
 
+	public static boolean toggleCandidate(MinecraftServer server, String id) {
+		StoryModeData data = data(server);
+		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION) return false;
+		if (data.getCurrentSelection().contains(id)) return data.deselectCandidate(id);
+		if (data.getCurrentSelection().size() >= requiredQuota(data)) return false;
+		return data.selectCandidate(id);
+	}
+
 	public static boolean selectCandidate(MinecraftServer server, String id) {
 		StoryModeData data = data(server);
 		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION) {
