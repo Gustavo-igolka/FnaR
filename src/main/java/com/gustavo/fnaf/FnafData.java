@@ -27,6 +27,12 @@ public class FnafData extends SavedData {
 	public BlockPos toyFreddyArcade;
 	/** AI level controls the final-seconds deadline for stopping Toy Freddy. */
 	public int toyFreddyAi = 10;
+	/** Story Mode physical hub spawn and the three clickable door blocks. */
+	public BlockPos storyShopHub;
+	public BlockPos[] storyShopDoors = new BlockPos[3];
+	/** Separate entry and exit teleport points for each vendor room. */
+	public final Map<String, BlockPos> storyShopEntries = new HashMap<>();
+	public final Map<String, BlockPos> storyShopExits = new HashMap<>();
 
 	/** Сохранённая точка наблюдения: координаты и направление взгляда. */
 	public record CameraPoint(double x, double y, double z, float yaw, float pitch) {}
@@ -87,6 +93,18 @@ public class FnafData extends SavedData {
 		if (rightVentExit != null) tag.putLong("rightVentExit", rightVentExit.asLong());
 		if (toyFreddyArcade != null) tag.putLong("toyFreddyArcade", toyFreddyArcade.asLong());
 		tag.putInt("toyFreddyAi", toyFreddyAi);
+		if (storyShopHub != null) tag.putLong("storyShopHub", storyShopHub.asLong());
+		for (int i = 0; i < storyShopDoors.length; i++) {
+			if (storyShopDoors[i] != null) tag.putLong("storyShopDoor" + (i + 1), storyShopDoors[i].asLong());
+		}
+		CompoundTag shopEntries = new CompoundTag();
+		for (Map.Entry<String, BlockPos> entry : storyShopEntries.entrySet())
+			shopEntries.putLong(entry.getKey(), entry.getValue().asLong());
+		tag.put("storyShopEntries", shopEntries);
+		CompoundTag shopExits = new CompoundTag();
+		for (Map.Entry<String, BlockPos> entry : storyShopExits.entrySet())
+			shopExits.putLong(entry.getKey(), entry.getValue().asLong());
+		tag.put("storyShopExits", shopExits);
 		return tag;
 	}
 
@@ -112,6 +130,15 @@ public class FnafData extends SavedData {
 		if (tag.contains("rightVentExit")) data.rightVentExit = BlockPos.of(tag.getLong("rightVentExit"));
 		if (tag.contains("toyFreddyArcade")) data.toyFreddyArcade = BlockPos.of(tag.getLong("toyFreddyArcade"));
 		data.toyFreddyAi = Math.max(0, Math.min(20, tag.contains("toyFreddyAi") ? tag.getInt("toyFreddyAi") : 10));
+		if (tag.contains("storyShopHub")) data.storyShopHub = BlockPos.of(tag.getLong("storyShopHub"));
+		for (int i = 0; i < data.storyShopDoors.length; i++) {
+			String key = "storyShopDoor" + (i + 1);
+			if (tag.contains(key)) data.storyShopDoors[i] = BlockPos.of(tag.getLong(key));
+		}
+		CompoundTag shopEntries = tag.getCompound("storyShopEntries");
+		for (String key : shopEntries.getAllKeys()) data.storyShopEntries.put(key, BlockPos.of(shopEntries.getLong(key)));
+		CompoundTag shopExits = tag.getCompound("storyShopExits");
+		for (String key : shopExits.getAllKeys()) data.storyShopExits.put(key, BlockPos.of(shopExits.getLong(key)));
 		return data;
 	}
 }
