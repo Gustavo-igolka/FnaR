@@ -66,7 +66,7 @@ public final class FnafCommands {
 						.then(Commands.literal("abort").executes(c -> storyAbort(c.getSource()))))
 				.then(Commands.literal("toy-freddy")
 						.then(Commands.literal("set").executes(c -> setToyFreddyArcade(c.getSource())))
-						.then(Commands.literal("ai").then(Commands.argument("value", IntegerArgumentType.integer(0, 20))
+						.then(Commands.literal("ai").then(Commands.argument("value", IntegerArgumentType.integer(1, 20))
 								.executes(c -> setToyFreddyAi(c.getSource(), IntegerArgumentType.getInteger(c, "value")))))
 						.then(Commands.literal("clear").executes(c -> clearToyFreddyArcade(c.getSource())))
 						.then(Commands.literal("info").executes(c -> toyFreddyArcadeInfo(c.getSource()))))
