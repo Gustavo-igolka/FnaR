@@ -20,6 +20,13 @@ public final class StoryShopWorldManager {
 		data.setDirty();
 	}
 
+	public static void setGuardPost(ServerPlayer player) {
+		requireOverworld(player);
+		FnafData data = FnafData.get(player.getServer());
+		data.storyGuardPost = player.blockPosition();
+		data.setDirty();
+	}
+
 	public static void setDoor(ServerPlayer player, int slot) {
 		requireOverworld(player);
 		HitResult target = player.pick(8.0D, 0.0F, false);
@@ -46,6 +53,7 @@ public final class StoryShopWorldManager {
 		FnafData data = FnafData.get(player.getServer());
 		StringBuilder out = new StringBuilder("Story Mode locations:");
 		out.append("\nHub: ").append(pos(data.storyShopHub));
+		out.append("\nGuard post: ").append(pos(data.storyGuardPost));
 		for (int i = 0; i < 3; i++) out.append("\nDoor ").append(i + 1).append(": ").append(pos(data.storyShopDoors[i]));
 		for (String vendor : List.of("rockstar_freddy", "rockstar_bonnie", "rockstar_chica",
 				"rockstar_foxy", "spring_bonnie", "fredbear", "nightmare", "fazent",
@@ -68,6 +76,12 @@ public final class StoryShopWorldManager {
 	public static void teleport(ServerPlayer player, BlockPos pos) {
 		player.teleportTo(player.getServer().overworld(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
 				Set.of(), player.getYRot(), player.getXRot());
+	}
+
+	public static BlockPos requireGuardPost(FnafData data) {
+		if (data.storyGuardPost == null)
+			throw new IllegalStateException("Не задан пост охраны Story Mode. Встань на пост и выполни /fnaf story locations guard-post.");
+		return data.storyGuardPost;
 	}
 
 	public static void validateHub(FnafData data) {
