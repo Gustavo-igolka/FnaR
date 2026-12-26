@@ -215,8 +215,9 @@ public final class FnafCommands {
 		try {
 			ServerPlayer player = src.getPlayerOrException();
 			StoryShopWorldManager.validateHub(FnafData.get(src.getServer()));
-			List<String> offers = StoryModeData.get(src.getServer()).getShopOffers();
-			if (offers.isEmpty()) offers = StoryShopManager.generateOffers(src.getServer());
+			List<String> currentOffers = StoryModeData.get(src.getServer()).getShopOffers();
+			List<String> offers = currentOffers.isEmpty()
+					? StoryShopManager.generateOffers(src.getServer()) : currentOffers;
 			StoryShopWorldManager.sendToHub(player);
 			src.sendSuccess(() -> Component.literal("Три двери открыты для продавцов: " + String.join(", ", offers)
 					+ ". ПКМ по одной из настроенных дверей, чтобы войти."), false);
