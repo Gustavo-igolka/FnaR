@@ -157,11 +157,11 @@ public final class FnafCommands {
 		}
 	}
 
-	private static int storyChooseShop(CommandSourceStack src, String vendor) {
+	private static int storyChooseShop(CommandSourceStack src, String vendor) throws CommandSyntaxException {
 		try {
+			ServerPlayer player = src.getPlayerOrException();
 			StoryShopManager.choose(src.getServer(), vendor);
-			src.sendSuccess(() -> Component.literal("Выбран продавец: " + vendor
-					+ ". Можно покупать у него; чтобы продолжить, используй /fnaf story leave-shop."), true);
+			StoryShopUiManager.open(player);
 			return 1;
 		} catch (IllegalStateException ex) {
 			src.sendFailure(Component.literal(ex.getMessage()));
