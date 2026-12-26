@@ -1108,6 +1108,7 @@ public class FnaRClient implements ClientModInitializer {
 		@Override
 		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+				if ("guard_select".equals(shopView)) return true;
 				if (!"menu".equals(shopView)) ClientPlayNetworking.send(new StoryShopActionPayload("menu", ""));
 				return true;
 			}
