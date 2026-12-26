@@ -10,6 +10,7 @@ import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
 import com.gustavo.fnaf.net.VentLurePlacePayload;
 import com.gustavo.fnaf.net.VannyMaskPayload;
+import com.gustavo.fnaf.net.FlappyPointPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -43,6 +44,14 @@ public class FnaRClient implements ClientModInitializer {
 	private static final boolean[] wasTabletKeyDown = new boolean[TABLET_KEYS.length];
 	private static boolean tabletOpen = false;
 	private static int tabletPage = 0;
+	private static boolean flappyStarted = false;
+	private static boolean flappyGameOver = false;
+	private static boolean flappyPassedObstacle = false;
+	private static float flappyBallY = 0.0F;
+	private static float flappyVelocity = 0.0F;
+	private static float flappyObstacleX = 0.0F;
+	private static float flappyGapCenter = 0.0F;
+	private static int flappyScore = 0;
 	private static int ventConfiguredMask = 0;
 	private static int ventOccupiedMask = 0;
 	private static String ventOccupantIcons = "---------------";
@@ -155,6 +164,8 @@ public class FnaRClient implements ClientModInitializer {
 			net.minecraft.world.entity.Entity camera = mc.level.getEntity(cameraEntityId);
 			if (camera != null && mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
 		}
+		if (tabletOpen && tabletPage == 2 && flappyStarted && !flappyGameOver) tickFlappy(mc);
+
 		long window = mc.getWindow().getWindow();
 		for (int i = 0; i < KEYS.length; i++) {
 			boolean down = InputConstants.isKeyDown(window, KEYS[i]);
@@ -221,8 +232,9 @@ public class FnaRClient implements ClientModInitializer {
 		gui.fill(x, y, x + panelW, y + panelH, 0xE6101820);
 		gui.fill(x, y, x + panelW, y + 2, 0xFF55B9D7);
 		gui.drawString(Minecraft.getInstance().font, "ПЛАНШЕТ", x + 10, y + 8, 0xFFFFFFFF, false);
-		gui.drawString(Minecraft.getInstance().font, "Q — вентиляция", x + 10, y + 23, tabletPage == 0 ? 0xFF55DDAA : 0xFFAAAAAA, false);
-		gui.drawString(Minecraft.getInstance().font, "E — камеры", x + 145, y + 23, tabletPage == 1 ? 0xFF55DDAA : 0xFFAAAAAA, false);
+		gui.drawString(Minecraft.getInstance().font, "Q ВЕНТ.", x + 10, y + 23, tabletPage == 0 ? 0xFF55DDAA : 0xFFAAAAAA, false);
+		gui.drawString(Minecraft.getInstance().font, "E КАМЕРЫ", x + 94, y + 23, tabletPage == 1 ? 0xFF55DDAA : 0xFFAAAAAA, false);
+		gui.drawString(Minecraft.getInstance().font, "ИГРЫ", x + 190, y + 23, tabletPage == 2 ? 0xFF55DDAA : 0xFFAAAAAA, false);
 		if (tabletPage == 0) {
 			int cell = Math.min(42, (panelW - 28) / 5);
 			int gap = 3;
@@ -251,7 +263,7 @@ public class FnaRClient implements ClientModInitializer {
 				}
 			}
 			gui.drawCenteredString(Minecraft.getInstance().font, "ЛКМ — поставить / перенести аудиоловушку", x + panelW / 2, y + panelH - 18, 0xFFB8D7E5);
-		} else {
+		} else if (tabletPage == 1) {
 			gui.drawCenteredString(Minecraft.getInstance().font, "КАМЕРА НАБЛЮДЕНИЯ", x + panelW / 2, y + 72, 0xFF55DDAA);
 			int by = y + 104;
 			boolean leftHover = mouseX >= x + 18 && mouseX <= x + 112 && mouseY >= by && mouseY <= by + 28;
@@ -261,6 +273,107 @@ public class FnaRClient implements ClientModInitializer {
 			gui.drawCenteredString(Minecraft.getInstance().font, "← Назад", x + 65, by + 10, 0xFFFFFFFF);
 			gui.drawCenteredString(Minecraft.getInstance().font, "Вперёд →", x + panelW - 65, by + 10, 0xFFFFFFFF);
 			gui.drawCenteredString(Minecraft.getInstance().font, "Также работают клавиши ← / →", x + panelW / 2, y + 151, 0xFFB8D7E5);
+		} else {
+			renderFlappy(gui, x, y, panelW, panelH);
+		}
+	}
+
+
+	private static int flappyLeft(int x) { return x + 10; }
+	private static int flappyRight(int x, int w) { return x + w - 10; }
+	private static int flappyTop(int y) { return y + 48; }
+	private static int flappyBottom(int y, int h) { return y + h - 28; }
+
+	private static void setTabletPage(int page) {
+		tabletPage = Math.max(0, Math.min(2, page));
+		if (tabletPage == 1) ClientPlayNetworking.send(new ActionPayload(9));
+		else ClientPlayNetworking.send(new ActionPayload(8));
+	}
+
+	private static void startFlappy(int x, int y, int w, int h) {
+		int top = flappyTop(y);
+		int bottom = flappyBottom(y, h);
+		flappyStarted = true;
+		flappyGameOver = false;
+		flappyPassedObstacle = false;
+		flappyBallY = (top + bottom) / 2.0F;
+		flappyVelocity = 0.0F;
+		flappyObstacleX = flappyRight(x, w) - 18;
+		flappyGapCenter = top + 34 + (float)(Math.random() * Math.max(1, bottom - top - 68));
+		flappyScore = 0;
+	}
+
+	private static void tickFlappy(Minecraft mc) {
+		if (!(mc.screen instanceof TabletScreen screen)) return;
+		int x = 12;
+		int y = (screen.height - Math.min(210, screen.height - 24)) / 2;
+		int panelW = Math.min(260, screen.width - 24);
+		int panelH = Math.min(210, screen.height - 24);
+		int top = flappyTop(y);
+		int bottom = flappyBottom(y, panelH);
+		int ballX = flappyLeft(x) + 35;
+
+		flappyVelocity = Math.min(4.5F, flappyVelocity + 0.22F);
+		flappyBallY += flappyVelocity;
+		float previousObstacleX = flappyObstacleX;
+		flappyObstacleX -= 2.2F;
+
+		if (flappyBallY < top + 5 || flappyBallY > bottom - 5) {
+			flappyGameOver = true;
+			return;
+		}
+
+		int gapTop = (int)flappyGapCenter - 31;
+		int gapBottom = (int)flappyGapCenter + 31;
+		if (flappyObstacleX <= ballX + 5 && flappyObstacleX + 18 >= ballX - 5
+				&& (flappyBallY - 5 < gapTop || flappyBallY + 5 > gapBottom)) {
+			flappyGameOver = true;
+			return;
+		}
+
+		if (!flappyPassedObstacle && previousObstacleX + 18 >= ballX && flappyObstacleX + 18 < ballX) {
+			flappyPassedObstacle = true;
+			flappyScore++;
+			ClientPlayNetworking.send(new FlappyPointPayload());
+		}
+
+		if (flappyObstacleX + 18 < flappyLeft(x)) {
+			flappyObstacleX = flappyRight(x, panelW) - 18;
+			flappyGapCenter = top + 34 + (float)(Math.random() * Math.max(1, bottom - top - 68));
+			flappyPassedObstacle = false;
+		}
+	}
+
+	private static void renderFlappy(GuiGraphics gui, int x, int y, int w, int h) {
+		int left = flappyLeft(x);
+		int right = flappyRight(x, w);
+		int top = flappyTop(y);
+		int bottom = flappyBottom(y, h);
+		gui.fill(left, top, right, bottom, 0xFF142B36);
+
+		if (!flappyStarted) {
+			gui.drawCenteredString(Minecraft.getInstance().font, "ПРЫЖКИ С ШАРИКОМ", x + w / 2, top + 25, 0xFF55DDAA);
+			gui.drawCenteredString(Minecraft.getInstance().font, "ЛКМ или Space — начать", x + w / 2, top + 48, 0xFFFFFFFF);
+			gui.drawCenteredString(Minecraft.getInstance().font, "Проходи между препятствиями", x + w / 2, top + 64, 0xFFB8D7E5);
+			return;
+		}
+
+		int ballX = left + 35;
+		int ballY = (int)flappyBallY;
+		int gapTop = (int)flappyGapCenter - 31;
+		int gapBottom = (int)flappyGapCenter + 31;
+		int obstacleX = (int)flappyObstacleX;
+		gui.fill(obstacleX, top, obstacleX + 18, Math.max(top, gapTop), 0xFF4B9A63);
+		gui.fill(obstacleX, Math.min(bottom, gapBottom), obstacleX + 18, bottom, 0xFF4B9A63);
+		gui.fill(ballX - 5, ballY - 5, ballX + 6, ballY + 6, 0xFFFFD45C);
+		gui.drawString(Minecraft.getInstance().font, "Очки: " + flappyScore + " / 20", left + 5, top + 5, 0xFFFFFFFF, false);
+
+		if (flappyGameOver) {
+			gui.fill(left + 18, top + 25, right - 18, bottom - 25, 0xD9000000);
+			gui.drawCenteredString(Minecraft.getInstance().font, "ПОПЫТКА ОКОНЧЕНА", x + w / 2, top + 47, 0xFFFF7777);
+			gui.drawCenteredString(Minecraft.getInstance().font, "ЛКМ — начать заново", x + w / 2, top + 66, 0xFFFFFFFF);
+		} else if (flappyScore >= 20) {
+			gui.drawCenteredString(Minecraft.getInstance().font, "ФИКСИРОВАННЫЙ РЕКОРД!", x + w / 2, bottom - 14, 0xFFFFD45C);
 		}
 	}
 
@@ -279,28 +392,38 @@ public class FnaRClient implements ClientModInitializer {
 		@Override
 		public boolean mouseClicked(double mouseX, double mouseY, int button) {
 			if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+			int panelW = Math.min(260, width - 24);
+			int panelH = Math.min(210, height - 24);
+			int x = 12;
+			int y = (height - panelH) / 2;
+
+			if (mouseY >= y + 19 && mouseY <= y + 38) {
+				if (mouseX < x + 88) setTabletPage(0);
+				else if (mouseX < x + 180) setTabletPage(1);
+				else setTabletPage(2);
+				return true;
+			}
+
+			if (tabletPage == 2) {
+				if (mouseX >= flappyLeft(x) && mouseX <= flappyRight(x, panelW)
+						&& mouseY >= flappyTop(y) && mouseY <= flappyBottom(y, panelH)) {
+					if (!flappyStarted || flappyGameOver) startFlappy(x, y, panelW, panelH);
+					else flappyVelocity = -3.8F;
+				}
+				return true;
+			}
+
 			if (tabletPage == 0) {
 				int cell = getVentCellAtMouse(mouseX, mouseY, width, height);
 				if (cell >= 0) {
 					ClientPlayNetworking.send(new VentLurePlacePayload(cell));
 					ventLureCell = cell;
-					return true;
 				}
 			} else {
-				int panelW = Math.min(260, width - 24);
-				int panelH = Math.min(210, height - 24);
-				int x = 12;
-				int y = (height - panelH) / 2;
 				int by = y + 104;
 				if (mouseY >= by && mouseY <= by + 28) {
-					if (mouseX >= x + 18 && mouseX <= x + 112) {
-						ClientPlayNetworking.send(new ActionPayload(5));
-						return true;
-					}
-					if (mouseX >= x + 136 && mouseX <= x + panelW - 18) {
-						ClientPlayNetworking.send(new ActionPayload(6));
-						return true;
-					}
+					if (mouseX >= x + 18 && mouseX <= x + 112) ClientPlayNetworking.send(new ActionPayload(5));
+					else if (mouseX >= x + 136 && mouseX <= x + panelW - 18) ClientPlayNetworking.send(new ActionPayload(6));
 				}
 			}
 			return true;
@@ -310,6 +433,16 @@ public class FnaRClient implements ClientModInitializer {
 		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 			// Клавиши обрабатываются единым tick-обработчиком, чтобы не отправлять
 			// двойные действия и сохранить двери/фонарик при открытом планшете.
+			if (tabletPage == 2 && keyCode == GLFW.GLFW_KEY_SPACE) {
+				if (!flappyStarted || flappyGameOver) {
+					int panelW = Math.min(260, width - 24);
+					int panelH = Math.min(210, height - 24);
+					startFlappy(12, (height - panelH) / 2, panelW, panelH);
+				} else {
+					flappyVelocity = -3.8F;
+				}
+				return true;
+			}
 			if (keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_ESCAPE
 					|| keyCode == GLFW.GLFW_KEY_Q || keyCode == GLFW.GLFW_KEY_E
 					|| keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT
