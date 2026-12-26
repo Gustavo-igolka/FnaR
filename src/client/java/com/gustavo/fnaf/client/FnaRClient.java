@@ -615,10 +615,9 @@ public class FnaRClient implements ClientModInitializer {
 		}
 
 		@Override
-		public boolean mouseMoved(double mouseX, double mouseY) {
+		public void mouseMoved(double mouseX, double mouseY) {
 			tabletMouseX = (int)mouseX; tabletMouseY = (int)mouseY;
 			if (tabletPage == 2 && miniGame == 1) pizzaMouthX = mouseX;
-			return super.mouseMoved(mouseX, mouseY);
 		}
 
 		@Override
