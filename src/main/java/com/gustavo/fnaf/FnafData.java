@@ -25,6 +25,8 @@ public class FnafData extends SavedData {
 	public BlockPos rightVentExit;
 	/** Отдельно настраиваемая точка игрового автомата для встречи Toy Freddy. */
 	public BlockPos toyFreddyArcade;
+	/** AI level controls the final-seconds deadline for stopping Toy Freddy. */
+	public int toyFreddyAi = 10;
 
 	/** Сохранённая точка наблюдения: координаты и направление взгляда. */
 	public record CameraPoint(double x, double y, double z, float yaw, float pitch) {}
@@ -84,6 +86,7 @@ public class FnafData extends SavedData {
 		if (leftVentExit != null) tag.putLong("leftVentExit", leftVentExit.asLong());
 		if (rightVentExit != null) tag.putLong("rightVentExit", rightVentExit.asLong());
 		if (toyFreddyArcade != null) tag.putLong("toyFreddyArcade", toyFreddyArcade.asLong());
+		tag.putInt("toyFreddyAi", toyFreddyAi);
 		return tag;
 	}
 
@@ -108,6 +111,7 @@ public class FnafData extends SavedData {
 		if (tag.contains("leftVentExit")) data.leftVentExit = BlockPos.of(tag.getLong("leftVentExit"));
 		if (tag.contains("rightVentExit")) data.rightVentExit = BlockPos.of(tag.getLong("rightVentExit"));
 		if (tag.contains("toyFreddyArcade")) data.toyFreddyArcade = BlockPos.of(tag.getLong("toyFreddyArcade"));
+		data.toyFreddyAi = Math.max(0, Math.min(20, tag.contains("toyFreddyAi") ? tag.getInt("toyFreddyAi") : 10));
 		return data;
 	}
 }
