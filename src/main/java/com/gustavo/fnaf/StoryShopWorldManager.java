@@ -51,9 +51,17 @@ public final class StoryShopWorldManager {
 				Set.of(), player.getYRot(), player.getXRot());
 	}
 
+	public static void validateHub(FnafData data) {
+		if (data.storyShopHub == null) throw new IllegalStateException("Не задан хаб Story Mode. Используй /fnaf story locations hub.");
+		for (int i = 0; i < 3; i++) {
+			if (data.storyShopDoors[i] == null)
+				throw new IllegalStateException("Не настроена дверь №" + (i + 1) + ". Встань у неё и выполни /fnaf story locations door " + (i + 1) + ".");
+		}
+	}
+
 	public static void sendToHub(ServerPlayer player) {
 		FnafData data = FnafData.get(player.getServer());
-		if (data.storyShopHub == null) throw new IllegalStateException("Не задан хаб Story Mode. Используй /fnaf story locations hub.");
+		validateHub(data);
 		teleport(player, data.storyShopHub);
 	}
 
