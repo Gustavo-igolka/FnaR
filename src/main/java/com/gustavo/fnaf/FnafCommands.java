@@ -66,6 +66,8 @@ public final class FnafCommands {
 						.then(Commands.literal("abort").executes(c -> storyAbort(c.getSource()))))
 				.then(Commands.literal("toy-freddy")
 						.then(Commands.literal("set").executes(c -> setToyFreddyArcade(c.getSource())))
+						.then(Commands.literal("ai").then(Commands.argument("value", IntegerArgumentType.integer(0, 20))
+								.executes(c -> setToyFreddyAi(c.getSource(), IntegerArgumentType.getInteger(c, "value")))))
 						.then(Commands.literal("clear").executes(c -> clearToyFreddyArcade(c.getSource())))
 						.then(Commands.literal("info").executes(c -> toyFreddyArcadeInfo(c.getSource()))))
 				.then(Commands.literal("debug").executes(c -> debug(c.getSource())))
@@ -345,6 +347,15 @@ public final class FnafCommands {
 		BlockPos point = data.toyFreddyArcade;
 		src.sendSuccess(() -> Component.literal("Точка игрового автомата Toy Freddy установлена: "
 				+ point.getX() + " " + point.getY() + " " + point.getZ()), true);
+		return 1;
+	}
+
+	private static int setToyFreddyAi(CommandSourceStack src, int value) {
+		FnafData data = FnafData.get(src.getServer());
+		data.toyFreddyAi = value;
+		data.setDirty();
+		src.sendSuccess(() -> Component.literal("ИИ Toy Freddy установлен: " + value
+				+ ". Срок остановки: " + (value == 0 ? "отключён" : "за " + value + " с до 6 AM") + "."), true);
 		return 1;
 	}
 
