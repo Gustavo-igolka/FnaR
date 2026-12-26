@@ -48,6 +48,12 @@ public final class FnafCommands {
 										.executes(c -> storyShopBuy(c.getSource(), StringArgumentType.getString(c, "item")))))
 						.then(Commands.literal("tablet")
 								.then(Commands.literal("catalog").executes(c -> storyTabletCatalog(c.getSource())))
+								.then(Commands.literal("inventory").executes(c -> storyTabletInventory(c.getSource())))
+								.then(Commands.literal("use")
+										.then(Commands.argument("slot", IntegerArgumentType.integer(1, 10))
+												.executes(c -> storyTabletUse(c, null))
+												.then(Commands.argument("target", StringArgumentType.word())
+														.executes(c -> storyTabletUse(c, StringArgumentType.getString(c, "target"))))))
 								.then(Commands.literal("buy")
 										.then(Commands.argument("item", StringArgumentType.word())
 												.executes(c -> storyTabletBuy(c.getSource(), StringArgumentType.getString(c, "item"))))))
@@ -191,6 +197,31 @@ public final class FnafCommands {
 			return 1;
 		} catch (IllegalStateException ex) {
 			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyTabletInventory(CommandSourceStack src) {
+		try {
+			for (String line : StoryLocalShopManager.inventory(src.getServer())) {
+				src.sendSuccess(() -> Component.literal(line), false);
+			}
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyTabletUse(CommandContext<CommandSourceStack> context, String target) throws CommandSyntaxException {
+		try {
+			ServerPlayer player = context.getSource().getPlayerOrException();
+			int slot = IntegerArgumentType.getInteger(context, "slot");
+			String result = StoryLocalShopManager.use(context.getSource().getServer(), player, slot, target);
+			context.getSource().sendSuccess(() -> Component.literal(result), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			context.getSource().sendFailure(Component.literal(ex.getMessage()));
 			return 0;
 		}
 	}
