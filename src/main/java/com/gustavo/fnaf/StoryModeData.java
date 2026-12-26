@@ -126,6 +126,8 @@ public final class StoryModeData extends SavedData {
 	public boolean hasPurchasedDryShrubJar() { return dryShrubJarPurchased; }
 	public int getLocalItemPurchaseCount(String id) { return (int) localItemPurchaseHistory.stream().filter(id::equals).count(); }
 	public void addLocalItem(String id) { localItemInventory.add(id); localItemPurchaseHistory.add(id); setDirty(); }
+	public void recordLocalItemPurchase(String id) { localItemPurchaseHistory.add(id); setDirty(); }
+	public void clearLocalItemInventory() { localItemInventory.clear(); setDirty(); }
 	public void removeLocalItem(int index) { if (index >= 0 && index < localItemInventory.size()) { localItemInventory.remove(index); setDirty(); } }
 	public void markDryShrubJarPurchased() { dryShrubJarPurchased = true; setDirty(); }
 
@@ -248,6 +250,8 @@ public final class StoryModeData extends SavedData {
 
 	public void markNightComplete() {
 		localCoins = 0;
+		localItemInventory.clear();
+		localItemPurchaseHistory.clear();
 		if (round >= 10) {
 			stageId = Stage.ENDING.name();
 		} else {
