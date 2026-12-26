@@ -294,6 +294,7 @@ public final class StoryModeData extends SavedData {
 		ownedStoryUpgrades.clear();
 		storyItems.clear();
 		localItemInventory.clear();
+		localItemValues.clear();
 		localItemPurchaseHistory.clear();
 		purchasesThisVisit = 0;
 		shopOffers.clear();
