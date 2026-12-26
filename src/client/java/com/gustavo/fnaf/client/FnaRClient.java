@@ -13,6 +13,8 @@ import com.gustavo.fnaf.net.VannyMaskPayload;
 import com.gustavo.fnaf.net.FlappyPointPayload;
 import com.gustavo.fnaf.net.MinigameEventPayload;
 import com.gustavo.fnaf.net.MinigameUnlockPayload;
+import com.gustavo.fnaf.net.SudokuBoardPayload;
+import com.gustavo.fnaf.net.SudokuSubmitPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -61,6 +63,10 @@ public class FnaRClient implements ClientModInitializer {
 	private static final boolean[] minesweeperRevealed = new boolean[49];
 	private static final boolean[] minesweeperFlags = new boolean[49];
 	private static int minesweeperRevealedSafe = 0;
+	private static final int[] sudokuCells = new int[81];
+	private static final boolean[] sudokuGiven = new boolean[81];
+	private static int sudokuSelectedDigit = 1;
+	private static boolean sudokuHasPuzzle = false, sudokuSubmitted = false;
 	private static boolean cupcakeStarted = false, cupcakeExploded = false;
 	private static int cupcakeClicks = 0, cupcakeTicks = 0, cupcakeNextDecayTick = 0, cupcakeLastClientClickTick = -1;
 	private static boolean pizzaStarted = false, pizzaGameOver = false, pizzaMouthOpen = false;
@@ -110,6 +116,19 @@ public class FnaRClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(MinigameUnlockPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
 			unlockedMinigameMask = payload.unlockedMask();
 			cupcakeExploded = (unlockedMinigameMask & (1 << 8)) != 0;
+		}));
+
+		ClientPlayNetworking.registerGlobalReceiver(SudokuBoardPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
+			String puzzle = payload.puzzle();
+			if (puzzle == null || puzzle.length() != 81) return;
+			for (int i = 0; i < 81; i++) {
+				int value = puzzle.charAt(i) - '0';
+				sudokuCells[i] = value >= 1 && value <= 9 ? value : 0;
+				sudokuGiven[i] = sudokuCells[i] != 0;
+			}
+			sudokuSelectedDigit = 1;
+			sudokuSubmitted = false;
+			sudokuHasPuzzle = true;
 		}));
 
 		ClientPlayNetworking.registerGlobalReceiver(VentMapPayload.TYPE, (payload, ctx) -> {
@@ -312,7 +331,8 @@ public class FnaRClient implements ClientModInitializer {
 			else if (miniGame == 1) renderPizza(gui, x, y, panelW, panelH);
 			else if (miniGame == 2) renderSnake(gui, x, y, panelW, panelH);
 			else if (miniGame == 3) renderMinesweeper(gui, x, y, panelW, panelH, mouseX, mouseY);
-			else renderCupcake(gui, x, y, panelW, panelH);
+			else if (miniGame == 4) renderCupcake(gui, x, y, panelW, panelH);
+			else renderSudoku(gui, x, y, panelW, panelH, mouseX, mouseY);
 		}
 	}
 
@@ -539,14 +559,85 @@ public class FnaRClient implements ClientModInitializer {
 	}
 
 	private static void renderMiniGameTabs(GuiGraphics gui, int x, int y, int w, int mouseX, int mouseY) {
-		String[] labels = {"ШАРИК", "ПИЦЦА", "ЗМЕЙКА", "САПЁР", "КЕКС"};
-		for (int i = 0; i < 5; i++) {
-			int bx = x + 5 + i * 50;
-			boolean hover = mouseX >= bx && mouseX < bx + 48 && mouseY >= y + 42 && mouseY < y + 62;
+		String[] labels = {"ШАР", "ПИЦ", "ЗМЕЙ", "САП", "КЕКС", "СУД"};
+		for (int i = 0; i < 6; i++) {
+			int bx = x + 5 + i * 42;
+			boolean hover = mouseX >= bx && mouseX < bx + 40 && mouseY >= y + 42 && mouseY < y + 62;
 			int color = miniGame == i ? 0xFF397B91 : hover ? 0xFF304B5B : 0xFF263B48;
-			gui.fill(bx, y + 42, bx + 48, y + 62, color);
-			gui.drawCenteredString(Minecraft.getInstance().font, labels[i], bx + 24, y + 48, 0xFFFFFFFF);
+			gui.fill(bx, y + 42, bx + 40, y + 62, color);
+			gui.drawCenteredString(Minecraft.getInstance().font, labels[i], bx + 20, y + 48, 0xFFFFFFFF);
 		}
+	}
+
+
+	private static final int SUDOKU_CELL = 13;
+	private static int sudokuBoardX(int x, int w) { return x + (w - SUDOKU_CELL * 9) / 2; }
+	private static int sudokuBoardY(int y) { return y + 68; }
+
+	private static void renderSudoku(GuiGraphics gui, int x, int y, int w, int h, int mouseX, int mouseY) {
+		if ((unlockedMinigameMask & (1 << 5)) == 0) {
+			gui.drawCenteredString(Minecraft.getInstance().font, "СУДОКУ ЗАКРЫТО", x + w / 2, y + 105, 0xFFFFC45C);
+			gui.drawCenteredString(Minecraft.getInstance().font, "Открой игру у Rockstar Bonnie", x + w / 2, y + 123, 0xFFFFFFFF);
+			return;
+		}
+		if (!sudokuHasPuzzle) {
+			gui.drawCenteredString(Minecraft.getInstance().font, "ГЕНЕРАЦИЯ СУДОКУ...", x + w / 2, y + 112, 0xFFB8D7E5);
+			return;
+		}
+		int bx = sudokuBoardX(x, w), by = sudokuBoardY(y);
+		for (int i = 0; i < 81; i++) {
+			int row = i / 9, col = i % 9;
+			int cx = bx + col * SUDOKU_CELL, cy = by + row * SUDOKU_CELL;
+			boolean hover = mouseX >= cx && mouseX < cx + SUDOKU_CELL && mouseY >= cy && mouseY < cy + SUDOKU_CELL;
+			int fill = sudokuGiven[i] ? 0xFF344B58 : hover ? 0xFF397B91 : 0xFF203743;
+			gui.fill(cx, cy, cx + SUDOKU_CELL - 1, cy + SUDOKU_CELL - 1, fill);
+			if (sudokuCells[i] != 0) gui.drawCenteredString(Minecraft.getInstance().font, Integer.toString(sudokuCells[i]), cx + SUDOKU_CELL / 2, cy + 2, sudokuGiven[i] ? 0xFFFFFFFF : 0xFF75E2B4);
+		}
+		for (int i = 0; i <= 9; i++) {
+			int xx = bx + i * SUDOKU_CELL;
+			int yy = by + i * SUDOKU_CELL;
+			int thick = i % 3 == 0 ? 2 : 1;
+			gui.fill(xx, by, xx + thick, by + SUDOKU_CELL * 9, 0xFF9BB7C4);
+			gui.fill(bx, yy, bx + SUDOKU_CELL * 9, yy + thick, 0xFF9BB7C4);
+		}
+		int digitWidth = 22, digitGap = 2, digitsX = x + (w - (digitWidth * 9 + digitGap * 8)) / 2;
+		int digitsY = by + SUDOKU_CELL * 9 + 3;
+		for (int digit = 1; digit <= 9; digit++) {
+			int dx = digitsX + (digit - 1) * (digitWidth + digitGap);
+			gui.fill(dx, digitsY, dx + digitWidth, digitsY + 16, sudokuSelectedDigit == digit ? 0xFF397B91 : 0xFF263B48);
+			gui.drawCenteredString(Minecraft.getInstance().font, Integer.toString(digit), dx + digitWidth / 2, digitsY + 4, 0xFFFFFFFF);
+		}
+		gui.drawCenteredString(Minecraft.getInstance().font, sudokuSubmitted ? "Решение отправлено на проверку" : "Выбери цифру, затем клетку", x + w / 2, y + 202, sudokuSubmitted ? 0xFF55DDAA : 0xFFB8D7E5);
+	}
+
+	private static boolean clickSudoku(double mouseX, double mouseY, int x, int y, int w) {
+		if ((unlockedMinigameMask & (1 << 5)) == 0 || !sudokuHasPuzzle) return true;
+		int bx = sudokuBoardX(x, w), by = sudokuBoardY(y);
+		int digitsX = x + (w - (22 * 9 + 2 * 8)) / 2, digitsY = by + SUDOKU_CELL * 9 + 3;
+		if (mouseY >= digitsY && mouseY < digitsY + 16) {
+			int relative = (int)mouseX - digitsX;
+			int slot = relative / 24;
+			if (relative >= 0 && slot >= 0 && slot < 9 && relative % 24 < 22) {
+				sudokuSelectedDigit = slot + 1;
+				sudokuSubmitted = false;
+			}
+			return true;
+		}
+		if (mouseX < bx || mouseX >= bx + SUDOKU_CELL * 9 || mouseY < by || mouseY >= by + SUDOKU_CELL * 9) return false;
+		int col = ((int)mouseX - bx) / SUDOKU_CELL, row = ((int)mouseY - by) / SUDOKU_CELL;
+		int cell = row * 9 + col;
+		if (!sudokuGiven[cell] && !sudokuSubmitted) {
+			sudokuCells[cell] = sudokuSelectedDigit;
+			boolean full = true;
+			for (int value : sudokuCells) if (value == 0) { full = false; break; }
+			if (full) {
+				StringBuilder board = new StringBuilder(81);
+				for (int value : sudokuCells) board.append((char)('0' + value));
+				ClientPlayNetworking.send(new SudokuSubmitPayload(board.toString()));
+				sudokuSubmitted = true;
+			}
+		}
+		return true;
 	}
 
 	private static void resetCupcakeClientState() {
@@ -621,6 +712,7 @@ public class FnaRClient implements ClientModInitializer {
 		else if (miniGame == 1) { resetPizzaAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(1, 0)); }
 		else if (miniGame == 2) { resetSnakeAttempt(); ClientPlayNetworking.send(new MinigameEventPayload(2, 0)); }
 		else if (miniGame == 3) resetMinesweeperAttempt();
+		else if (miniGame == 5) { sudokuHasPuzzle = false; sudokuSubmitted = false; }
 	}
 
 	private static void setMiniGame(int game) {
@@ -758,8 +850,11 @@ public class FnaRClient implements ClientModInitializer {
 				return true;
 			}
 			if (tabletPage == 2) {
-				if (mouseY >= y + 42 && mouseY <= y + 62 && mouseX >= x + 5 && mouseX < x + 255) {
-					int selected = Math.min(4, (int)(mouseX - (x + 5)) / 50); setMiniGame(selected); return true;
+				if (mouseY >= y + 42 && mouseY <= y + 62 && mouseX >= x + 5 && mouseX < x + 257) {
+					int selected = Math.min(5, (int)(mouseX - (x + 5)) / 42); setMiniGame(selected); return true;
+				}
+				if (miniGame == 5) {
+					if (clickSudoku(mouseX, mouseY, x, y, panelW)) return true;
 				}
 				if (miniGame == 3 && mouseX >= minesweeperBoardX(x, panelW)
 						&& mouseX < minesweeperBoardX(x, panelW) + 96
