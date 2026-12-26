@@ -12,6 +12,7 @@ import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
+import com.gustavo.fnaf.net.VannyMaskPayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -71,6 +72,9 @@ public final class NightManager {
 	private static int tabletPage = 0;
 	private static boolean flashlight = false;
 	private static boolean quarantineLocked = false;
+	private static int laserDoorsTicks = 0;
+	private static int vannyMaskTicks = 0;
+	private static int storyItemTicks = 0;
 	private static double power = 100.0;
 	private static int nightTicks = 0;
 	private static ArmorStand cameraAnchor;
@@ -112,6 +116,41 @@ public final class NightManager {
 
 	public static void restoreBatteryTenPercent() {
 		if (running) power = Math.min(100.0, power + 10.0);
+	}
+
+	public static boolean activateVannyMask(ServerPlayer player) {
+		if (!running || guard == null || !guard.getUUID().equals(player.getUUID()) || vannyMaskTicks > 0) return false;
+		vannyMaskTicks = 15 * 20;
+		ServerPlayNetworking.send(player, new VannyMaskPayload(true));
+		player.displayClientMessage(Component.literal("§dМаска V.A.N.N.Y активирована на 15 секунд."), true);
+		return true;
+	}
+
+	public static boolean activateLaserDoors(ServerPlayer player) {
+		if (!running || guard == null || !guard.getUUID().equals(player.getUUID()) || laserDoorsTicks > 0) return false;
+		laserDoorsTicks = 15 * 20;
+		leftOpen = false;
+		rightOpen = false;
+		setDoors(true, false);
+		setDoors(false, false);
+		PlayerActionTracker.setDoor(player.getUUID(), true, false);
+		PlayerActionTracker.setDoor(player.getUUID(), false, false);
+		player.displayClientMessage(Component.literal("§bЛазерные двери заблокированы на 15 секунд."), true);
+		return true;
+	}
+
+	public static boolean useDeadcoin(ServerPlayer player, String animatronicId) {
+		if (!running || guard == null || !guard.getUUID().equals(player.getUUID())) return false;
+		Animatronic animatronic = Animatronic.byId(animatronicId);
+		if (animatronic == null) return false;
+		AnimatronicEntity entity = entities.get(animatronic);
+		if (entity == null || !entity.isAlive() || entity.isAtOffice()) return false;
+		entities.remove(animatronic);
+		timers.remove(animatronic);
+		SharedMechanics.releaseAll(entity.getUUID());
+		entity.discard();
+		player.displayClientMessage(Component.literal("§6Дедкоин уничтожил " + animatronic.title + " до конца этой ночи."), true);
+		return true;
 	}
 
 
@@ -180,6 +219,9 @@ public final class NightManager {
 				: storyUpgrades != null && storyUpgrades.ownsStoryUpgrade("generator") ? 110.0 : 100.0;
 		cameraIndex = 0;
 		nightTicks = 0;
+		laserDoorsTicks = 0;
+		vannyMaskTicks = 0;
+		storyItemTicks = 0;
 		PlayerActionTracker.reset();
 		goldenFreddyTicks = 0;
 		endoRollTicks = 0;
@@ -251,6 +293,9 @@ public final class NightManager {
 		running = false;
 		storyRoster = null;
 		quarantineLocked = false;
+		laserDoorsTicks = 0;
+		vannyMaskTicks = 0;
+		storyItemTicks = 0;
 		PlayerActionTracker.reset();
 		SharedMechanics.reset();
 	}
@@ -321,7 +366,7 @@ public final class NightManager {
 	}
 
 	private static void toggleDoor(boolean left) {
-		if (quarantineLocked) return;
+		if (quarantineLocked || laserDoorsTicks > 0) return;
 		// При нулевом заряде двери нельзя закрыть повторно.
 		if (power <= 0.0 && (left ? leftOpen : rightOpen)) return;
 		boolean open;
@@ -656,6 +701,19 @@ public final class NightManager {
 	private static void scare(AnimatronicEntity e) {
 		ServerPlayer g = guard;
 		String name = e.getKind().title;
+		if (storyRoster != null && g != null) {
+			StoryModeData story = StoryModeData.get(level.getServer());
+			int trapIndex = story.getLocalItemInventory().indexOf("trap");
+			if (trapIndex >= 0) {
+				story.removeLocalItem(trapIndex);
+				entities.remove(e.getKind());
+				timers.remove(e.getKind());
+				SharedMechanics.releaseAll(e.getUUID());
+				e.discard();
+				g.displayClientMessage(Component.literal("§aКапкан сработал! " + name + " отступил."), true);
+				return;
+			}
+		}
 		stop();
 		g.playNotifySound(SoundEvents.ENDERMAN_SCREAM, SoundSource.MASTER, 1.0F, 0.6F);
 		showTitle(g, "§4§l" + name, "§cТы проиграл");
@@ -850,6 +908,17 @@ public final class NightManager {
 				return;
 			}
 			nightTicks++;
+			if (storyRoster != null && ++storyItemTicks >= 60) {
+				StoryModeData.get(server).incrementGoldenCupcakeValues();
+				storyItemTicks = 0;
+			}
+			if (vannyMaskTicks > 0 && --vannyMaskTicks == 0) {
+				ServerPlayNetworking.send(guard, new VannyMaskPayload(false));
+				guard.displayClientMessage(Component.literal("§7Маска V.A.N.N.Y закончила действие."), true);
+			}
+			if (laserDoorsTicks > 0 && --laserDoorsTicks == 0) {
+				guard.displayClientMessage(Component.literal("§7Блокировка лазерных дверей снята."), true);
+			}
 			lockGuard();
 			tickPower();
 			if (nightTicks % 5 == 0) {
