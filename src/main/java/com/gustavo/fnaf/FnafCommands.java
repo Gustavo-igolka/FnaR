@@ -135,7 +135,17 @@ public final class FnafCommands {
 	}
 
 
-	private static int storyShopUi(CommandSourceStack src) throws CommandSyntaxException {\n\t\ttry {\n\t\t\tStoryShopUiManager.open(src.getPlayerOrException());\n\t\t\treturn 1;\n\t\t} catch (IllegalStateException ex) {\n\t\t\tsrc.sendFailure(Component.literal(ex.getMessage()));\n\t\t\treturn 0;\n\t\t}\n\t}\n\n\tprivate static int storyShops(CommandSourceStack src) {
+	private static int storyShopUi(CommandSourceStack src) throws CommandSyntaxException {
+		try {
+			StoryShopUiManager.open(src.getPlayerOrException());
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
+	}
+
+	private static int storyShops(CommandSourceStack src) {
 		try {
 			List<String> offers = StoryShopManager.generateOffers(src.getServer());
 			src.sendSuccess(() -> Component.literal("Продавцы на выбор: " + String.join(", ", offers)
