@@ -64,6 +64,9 @@ public final class StoryModeData extends SavedData {
 	private final List<String> shopOffers = new ArrayList<>();
 	private final Set<String> ownedStoryUpgrades = new LinkedHashSet<>();
 	private final List<String> storyItems = new ArrayList<>();
+	private final List<String> localItemInventory = new ArrayList<>();
+	private final List<String> localItemPurchaseHistory = new ArrayList<>();
+	private boolean dryShrubJarPurchased;
 	private int purchasesThisVisit;
 	private String selectedShop = "";
 	private int shopRerolls;
@@ -118,6 +121,13 @@ public final class StoryModeData extends SavedData {
 	public Set<String> getOwnedStoryUpgrades() { return Set.copyOf(ownedStoryUpgrades); }
 	public List<String> getStoryItems() { return List.copyOf(storyItems); }
 	public int getPurchasesThisVisit() { return purchasesThisVisit; }
+	public List<String> getLocalItemInventory() { return List.copyOf(localItemInventory); }
+	public List<String> getLocalItemPurchaseHistory() { return List.copyOf(localItemPurchaseHistory); }
+	public boolean hasPurchasedDryShrubJar() { return dryShrubJarPurchased; }
+	public int getLocalItemPurchaseCount(String id) { return (int) localItemPurchaseHistory.stream().filter(id::equals).count(); }
+	public void addLocalItem(String id) { localItemInventory.add(id); localItemPurchaseHistory.add(id); setDirty(); }
+	public void removeLocalItem(int index) { if (index >= 0 && index < localItemInventory.size()) { localItemInventory.remove(index); setDirty(); } }
+	public void markDryShrubJarPurchased() { dryShrubJarPurchased = true; setDirty(); }
 
 	public boolean ownsStoryUpgrade(String id) { return ownedStoryUpgrades.contains(id); }
 	public void addStoryUpgrade(String id) { if (ownedStoryUpgrades.add(id)) setDirty(); }
@@ -194,7 +204,10 @@ public final class StoryModeData extends SavedData {
 	}
 
 	public void setLocalCoins(int value) {
-		localCoins = Math.max(0, value);
+		int minimum = ownsStoryUpgrade("felix_loan_2") ? Integer.MIN_VALUE
+				: ownsStoryUpgrade("felix_loan_1") ? -14
+				: ownsStoryUpgrade("felix_loan") ? -8 : 0;
+		localCoins = Math.max(minimum, value);
 		setDirty();
 	}
 
@@ -266,6 +279,8 @@ public final class StoryModeData extends SavedData {
 		currentSelection.clear();
 		ownedStoryUpgrades.clear();
 		storyItems.clear();
+		localItemInventory.clear();
+		localItemPurchaseHistory.clear();
 		purchasesThisVisit = 0;
 		shopOffers.clear();
 		selectedShop = "";
@@ -288,6 +303,9 @@ public final class StoryModeData extends SavedData {
 		writeStrings(tag, "shopOffers", shopOffers);
 		writeStrings(tag, "ownedStoryUpgrades", ownedStoryUpgrades);
 		writeStrings(tag, "storyItems", storyItems);
+		writeStrings(tag, "localItemInventory", localItemInventory);
+		writeStrings(tag, "localItemPurchaseHistory", localItemPurchaseHistory);
+		tag.putBoolean("dryShrubJarPurchased", dryShrubJarPurchased);
 		tag.putInt("purchasesThisVisit", purchasesThisVisit);
 		writeStrings(tag, "unlockedGuards", unlockedGuards);
 		writeStrings(tag, "seenAnimatronics", seenAnimatronics);
@@ -324,6 +342,9 @@ public final class StoryModeData extends SavedData {
 		readStrings(tag, "shopOffers", data.shopOffers);
 		readStrings(tag, "ownedStoryUpgrades", data.ownedStoryUpgrades);
 		readStrings(tag, "storyItems", data.storyItems);
+		readStrings(tag, "localItemInventory", data.localItemInventory);
+		readStrings(tag, "localItemPurchaseHistory", data.localItemPurchaseHistory);
+		data.dryShrubJarPurchased = tag.getBoolean("dryShrubJarPurchased");
 		data.purchasesThisVisit = Math.max(0, tag.getInt("purchasesThisVisit"));
 		readStrings(tag, "unlockedGuards", data.unlockedGuards);
 		readStrings(tag, "seenAnimatronics", data.seenAnimatronics);
