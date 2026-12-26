@@ -66,6 +66,7 @@ public final class StoryModeData extends SavedData {
 	private final List<String> storyItems = new ArrayList<>();
 	private final List<String> localItemInventory = new ArrayList<>();
 	private final List<Integer> localItemValues = new ArrayList<>();
+	private final List<Integer> localItemTicks = new ArrayList<>();
 	private final List<String> localItemPurchaseHistory = new ArrayList<>();
 	private boolean dryShrubJarPurchased;
 	private int purchasesThisVisit;
@@ -127,17 +128,21 @@ public final class StoryModeData extends SavedData {
 	public boolean hasPurchasedDryShrubJar() { return dryShrubJarPurchased; }
 	public int getLocalItemPurchaseCount(String id) { return (int) localItemPurchaseHistory.stream().filter(id::equals).count(); }
 	public int getLocalItemValue(int index) { return index >= 0 && index < localItemValues.size() ? localItemValues.get(index) : 0; }
-	public void addLocalItem(String id) { localItemInventory.add(id); localItemValues.add(id.equals("golden_cupcake") ? 8 : 0); localItemPurchaseHistory.add(id); setDirty(); }
+	public void addLocalItem(String id) { localItemInventory.add(id); localItemValues.add(id.equals("golden_cupcake") ? 8 : 0); localItemTicks.add(0); localItemPurchaseHistory.add(id); setDirty(); }
 	public void recordLocalItemPurchase(String id) { localItemPurchaseHistory.add(id); setDirty(); }
-	public void incrementGoldenCupcakeValues() {
+	public void tickLocalItems() {
 		boolean changed = false;
 		for (int i = 0; i < localItemInventory.size(); i++) {
-			if (localItemInventory.get(i).equals("golden_cupcake")) { localItemValues.set(i, localItemValues.get(i) + 1); changed = true; }
+			if (!localItemInventory.get(i).equals("golden_cupcake")) continue;
+			int ticks = localItemTicks.get(i) + 1;
+			if (ticks >= 60) { localItemValues.set(i, localItemValues.get(i) + 1); ticks = 0; }
+			localItemTicks.set(i, ticks);
+			changed = true;
 		}
 		if (changed) setDirty();
 	}
-	public void clearLocalItemInventory() { localItemInventory.clear(); localItemValues.clear(); setDirty(); }
-	public void removeLocalItem(int index) { if (index >= 0 && index < localItemInventory.size()) { localItemInventory.remove(index); if (index < localItemValues.size()) localItemValues.remove(index); setDirty(); } }
+	public void clearLocalItemInventory() { localItemInventory.clear(); localItemValues.clear(); localItemTicks.clear(); setDirty(); }
+	public void removeLocalItem(int index) { if (index >= 0 && index < localItemInventory.size()) { localItemInventory.remove(index); if (index < localItemValues.size()) localItemValues.remove(index); if (index < localItemTicks.size()) localItemTicks.remove(index); setDirty(); } }
 	public void markDryShrubJarPurchased() { dryShrubJarPurchased = true; setDirty(); }
 
 	public boolean ownsStoryUpgrade(String id) { return ownedStoryUpgrades.contains(id); }
@@ -261,6 +266,7 @@ public final class StoryModeData extends SavedData {
 		localCoins = 0;
 		localItemInventory.clear();
 		localItemValues.clear();
+		localItemTicks.clear();
 		localItemPurchaseHistory.clear();
 		if (round >= 10) {
 			stageId = Stage.ENDING.name();
@@ -319,6 +325,9 @@ public final class StoryModeData extends SavedData {
 		writeStrings(tag, "ownedStoryUpgrades", ownedStoryUpgrades);
 		writeStrings(tag, "storyItems", storyItems);
 		writeStrings(tag, "localItemInventory", localItemInventory);
+		ListTag itemTicks = new ListTag();
+		for (int value : localItemTicks) itemTicks.add(net.minecraft.nbt.IntTag.valueOf(value));
+		tag.put("localItemTicks", itemTicks);
 		ListTag itemValues = new ListTag();
 		for (int value : localItemValues) itemValues.add(net.minecraft.nbt.IntTag.valueOf(value));
 		tag.put("localItemValues", itemValues);
@@ -369,6 +378,10 @@ public final class StoryModeData extends SavedData {
 			data.localItemValues.add(data.localItemInventory.get(i).equals("golden_cupcake") ? 8 : 0);
 		}
 		while (data.localItemValues.size() > data.localItemInventory.size()) data.localItemValues.remove(data.localItemValues.size() - 1);
+		ListTag itemTicks = tag.getList("localItemTicks", Tag.TAG_INT);
+		for (int i = 0; i < itemTicks.size(); i++) data.localItemTicks.add(Math.max(0, Math.min(59, itemTicks.getInt(i))));
+		while (data.localItemTicks.size() < data.localItemInventory.size()) data.localItemTicks.add(0);
+		while (data.localItemTicks.size() > data.localItemInventory.size()) data.localItemTicks.remove(data.localItemTicks.size() - 1);
 		readStrings(tag, "localItemPurchaseHistory", data.localItemPurchaseHistory);
 		data.dryShrubJarPurchased = tag.getBoolean("dryShrubJarPurchased");
 		data.purchasesThisVisit = Math.max(0, tag.getInt("purchasesThisVisit"));
