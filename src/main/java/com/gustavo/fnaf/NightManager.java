@@ -76,6 +76,7 @@ public final class NightManager {
 	private static int vannyMaskTicks = 0;
 	private static double power = 100.0;
 	private static int nightTicks = 0;
+	private static int lastFlappyRewardTick = -1000;
 	private static ArmorStand cameraAnchor;
 	private static int cameraIndex = 0;
 	private static final List<BlockPos> flashlightLights = new ArrayList<>();
@@ -100,6 +101,17 @@ public final class NightManager {
 	public static boolean isFlashlightOn() { return flashlight; }
 	public static double getPower() { return power; }
 	public static ServerPlayer getGuard() { return guard; }
+
+	/** Pays one local coin for a Flappy obstacle, with server-side Story Mode and rate checks. */
+	public static void rewardFlappyPoint(ServerPlayer player) {
+		if (!running || storyRoster == null || guard == null || level == null || !tabletOpen) return;
+		if (!guard.getUUID().equals(player.getUUID()) || nightTicks - lastFlappyRewardTick < 60) return;
+		StoryModeData story = StoryModeData.get(level.getServer());
+		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
+		lastFlappyRewardTick = nightTicks;
+		story.addLocalCoins(1);
+		player.displayClientMessage(Component.literal("§a+1 ЛМ §7(Прыжки с шариком)"), true);
+	}
 
 	public static void setHourSeconds(int s) { hourSeconds = s; }
 	public static int getHourSeconds() { return hourSeconds; }
@@ -221,6 +233,7 @@ public final class NightManager {
 				: storyUpgrades != null && storyUpgrades.ownsStoryUpgrade("generator") ? 110.0 : 100.0;
 		cameraIndex = 0;
 		nightTicks = 0;
+		lastFlappyRewardTick = -1000;
 		laserDoorsTicks = 0;
 		vannyMaskTicks = 0;
 		PlayerActionTracker.reset();
