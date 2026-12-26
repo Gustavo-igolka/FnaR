@@ -463,6 +463,8 @@ public final class NightManager {
 	public static Selection getSelection(UUID player) { return selections.get(player); }
 
 	public static void reset() {
+		if (toyFreddyEntity != null) { toyFreddyEntity.discard(); toyFreddyEntity = null; }
+		toyFreddyStopped = false;
 		clearFlashlightLights();
 		if (guard != null) ServerPlayNetworking.send(guard, new VannyMaskPayload(false));
 		laserDoorsTicks = 0;
