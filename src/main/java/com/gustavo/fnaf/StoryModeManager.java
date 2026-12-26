@@ -23,9 +23,8 @@ public final class StoryModeManager {
 	public static List<Animatronic> generateCandidates(MinecraftServer server) {
 		StoryModeData data = data(server);
 		if (!data.isRunActive()) throw new IllegalStateException("No active Story Mode run.");
-		if (data.getStage() != StoryModeData.Stage.SHOP
-				&& data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION) {
-			throw new IllegalStateException("Candidate selection is not available at this stage.");
+		if (data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION) {
+			throw new IllegalStateException("Сначала заверши посещение магазина и выбери охранника.");
 		}
 
 		Set<String> alreadySelected = data.getSeenAnimatronics();
