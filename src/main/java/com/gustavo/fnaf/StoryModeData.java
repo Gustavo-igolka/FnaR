@@ -101,12 +101,6 @@ public final class StoryModeData extends SavedData {
 	public boolean isRunActive() { return runActive; }
 	public boolean isPartyMode() { return partyMode; }
 	public String getGuardId() { return guardId; }
-	public boolean setGuardForNight(String id) {
-		if (!runActive || getStage() != Stage.ANIMATRONIC_SELECTION || !unlockedGuards.contains(id)) return false;
-		guardId = id;
-		setDirty();
-		return true;
-	}
 	public Difficulty getDifficulty() { return Difficulty.byId(difficultyId); }
 	public Stage getStage() {
 		try {
