@@ -164,9 +164,14 @@ public final class FnafCommands {
 
 	private static int storySetDoor(CommandSourceStack src, int slot) throws CommandSyntaxException {
 		ServerPlayer player = src.getPlayerOrException();
-		StoryShopWorldManager.setDoor(player, slot);
-		src.sendSuccess(() -> Component.literal("Дверь Story Mode №" + slot + " привязана к блоку под игроком."), true);
-		return 1;
+		try {
+			StoryShopWorldManager.setDoor(player, slot);
+			src.sendSuccess(() -> Component.literal("Дверь Story Mode №" + slot + " привязана к блоку, на который ты смотришь."), true);
+			return 1;
+		} catch (IllegalStateException ex) {
+			src.sendFailure(Component.literal(ex.getMessage()));
+			return 0;
+		}
 	}
 
 	private static int storySetVendorPoint(CommandSourceStack src, String vendor, String point) throws CommandSyntaxException {
