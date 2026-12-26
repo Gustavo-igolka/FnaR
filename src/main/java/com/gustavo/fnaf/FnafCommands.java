@@ -161,10 +161,14 @@ public final class FnafCommands {
 
 	private static int storySetVendorPoint(CommandSourceStack src, String vendor, String point) throws CommandSyntaxException {
 		if (!List.of("rockstar_freddy", "rockstar_bonnie", "rockstar_chica", "rockstar_foxy",
-				"spring_bonnie", "fredbear", "nightmare", "fazent", "glitchtrap", "candy_cadet", "el_chip").contains(vendor))
-			throw new IllegalArgumentException("Неизвестный продавец: " + vendor);
-		if (!point.equals("entry") && !point.equals("exit"))
-			throw new IllegalArgumentException("Точка должна быть entry или exit.");
+				"spring_bonnie", "fredbear", "nightmare", "fazent", "glitchtrap", "candy_cadet", "el_chip").contains(vendor)) {
+			src.sendFailure(Component.literal("Неизвестный продавец: " + vendor));
+			return 0;
+		}
+		if (!point.equals("entry") && !point.equals("exit")) {
+			src.sendFailure(Component.literal("Точка должна быть entry или exit."));
+			return 0;
+		}
 		ServerPlayer player = src.getPlayerOrException();
 		StoryShopWorldManager.setVendorPoint(player, vendor, point.equals("entry"));
 		src.sendSuccess(() -> Component.literal("Точка " + point + " комнаты " + vendor + " сохранена."), true);
@@ -172,7 +176,8 @@ public final class FnafCommands {
 	}
 
 	private static int storyLocationInfo(CommandSourceStack src) throws CommandSyntaxException {
-		src.sendSuccess(() -> Component.literal(StoryShopWorldManager.info(src.getPlayerOrException())), false);
+		ServerPlayer player = src.getPlayerOrException();
+		src.sendSuccess(() -> Component.literal(StoryShopWorldManager.info(player)), false);
 		return 1;
 	}
 
