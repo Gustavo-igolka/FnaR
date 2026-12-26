@@ -24,7 +24,7 @@ public final class StoryModeManager {
 		StoryModeData data = data(server);
 		if (!data.isRunActive()) throw new IllegalStateException("No active Story Mode run.");
 		if (data.getStage() != StoryModeData.Stage.ANIMATRONIC_SELECTION) {
-			throw new IllegalStateException("Сначала заверши посещение магазина и выбери охранника.");
+			throw new IllegalStateException("Сначала заверши посещение магазина.");
 		}
 
 		Set<String> alreadySelected = data.getSeenAnimatronics();
