@@ -113,7 +113,8 @@ public final class StoryShopManager {
 			throw new IllegalStateException("Сначала выбери продавца в межраундовом магазине.");
 		if ("rockstar_bonnie".equals(data.getSelectedShop())) {
 			return BONNIE_MINIGAMES.stream().map(i -> i.id() + " — " + i.title() + " — "
-					+ formatPrice(price(data, i.easyPrice())) + (data.isMinigameUnlocked(i.id()) ? " [ОТКРЫТА]" : " [ЗАКРЫТА]"))
+					+ formatPrice(price(data, i.easyPrice()))
+					+ (data.isMinigameUnlocked(i.id()) ? " [ОТКРЫТА]" : " [ЗАКРЫТА]")
 					+ (i.winning() ? " — победная мини-игра" : " — рекордная мини-игра")).toList();
 		}
 		if ("rockstar_chica".equals(data.getSelectedShop())) {
