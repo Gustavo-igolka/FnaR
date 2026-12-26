@@ -1,0 +1,75 @@
+package com.gustavo.fnaf;
+
+import java.util.List;
+
+import com.gustavo.fnaf.net.StoryShopStatePayload;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Validates and serves client actions for the inter-round vendor scene. */
+public final class StoryShopUiManager {
+	private StoryShopUiManager() {}
+
+	public static void open(ServerPlayer player) {
+		StoryModeData data = StoryModeData.get(player.getServer());
+		if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.SHOP
+				|| data.getSelectedShop().isEmpty()) {
+			throw new IllegalStateException("Сначала выбери продавца через /fnaf story shop <vendor>.");
+		}
+		send(player, "menu", "", "");
+	}
+
+	public static void handle(ServerPlayer player, String action, String item) {
+		try {
+			StoryModeData data = StoryModeData.get(player.getServer());
+			if (!data.isRunActive() || data.getStage() != StoryModeData.Stage.SHOP
+					|| data.getSelectedShop().isEmpty()) {
+				send(player, "closed", "", "Сейчас магазин недоступен.");
+				return;
+			}
+			switch (action) {
+				case "menu" -> send(player, "menu", "", "");
+				case "catalog" -> send(player, "catalog", "", "");
+				case "talk" -> send(player, "talk", "", dialogue(data.getSelectedShop()));
+				case "buy" -> {
+					double cost = StoryShopManager.buy(player.getServer(), item);
+					send(player, "catalog", "", "Покупка совершена за "
+							+ String.format(java.util.Locale.ROOT, "%.1f", cost) + " ГМ.");
+				}
+				case "leave" -> {
+					StoryShopManager.leave(player.getServer());
+					send(player, "closed", "", "Магазин закрыт. Следующий этап — выбор аниматроников.");
+				}
+				default -> send(player, "menu", "", "Неизвестное действие.");
+			}
+		} catch (IllegalStateException ex) {
+			send(player, "menu", "", ex.getMessage());
+		}
+	}
+
+	private static void send(ServerPlayer player, String view, String dialogue, String message) {
+		StoryModeData data = StoryModeData.get(player.getServer());
+		String vendor = data.getSelectedShop();
+		List<String> lines = List.of();
+		if ("catalog".equals(view)) {
+			try {
+				lines = StoryShopManager.catalog(player.getServer());
+			} catch (IllegalStateException ex) {
+				message = ex.getMessage();
+			}
+		}
+		String balance = String.format(java.util.Locale.ROOT, "%.1f ГМ", data.getGlobalCoins());
+		ServerPlayNetworking.send(player, new StoryShopStatePayload(view, vendor,
+				String.join("\n", lines), dialogue, message == null ? "" : message, balance));
+	}
+
+	private static String dialogue(String vendor) {
+		return switch (vendor) {
+			case "rockstar_freddy" -> "О-о, у нас гость! Я Rockstar Freddy — звезда сцены и специалист по выгодным вложениям. Я собрал коллекцию пассивных улучшений, которые работают, пока ты занят выживанием. Хороший план должен приносить пользу обеим сторонам. Ну что, какое вложение сделаешь сегодня?";
+			case "rockstar_bonnie" -> "Эй, я Rockstar Bonnie! Я всегда любил аркадные игры и собрал собственную коллекцию, чтобы каждый мог испытать ловкость, побить рекорд и открыть что-нибудь новое. Покупай, играй и возвращайся за следующей — мой зал не закрывается после одной покупки!";
+			case "rockstar_chica" -> "Привет, я Rockstar Chica! За кулисами я научилась готовиться к неожиданностям. Я собрала активные устройства и способности, которые можно носить с собой и использовать, когда ситуация становится опасной. Только учти: некоторые вещи занимают место. Выбирай с умом!";
+			default -> "Продавец пока не подготовил диалог для этой версии магазина.";
+		};
+	}
+}
