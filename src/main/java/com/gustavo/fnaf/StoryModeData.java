@@ -57,6 +57,7 @@ public final class StoryModeData extends SavedData {
 	private static final String DATA_NAME = "fnar_story_mode";
 
 	private final Set<String> unlockedGuards = new LinkedHashSet<>();
+	private final Set<String> unlockedMinigames = new LinkedHashSet<>(List.of("flappy", "pizza", "snake"));
 	private final Set<String> seenAnimatronics = new LinkedHashSet<>();
 	private final Set<String> activeAnimatronics = new LinkedHashSet<>();
 	private final List<String> currentCandidates = new ArrayList<>();
@@ -113,6 +114,9 @@ public final class StoryModeData extends SavedData {
 	public int getLocalCoins() { return localCoins; }
 	public int getLives() { return lives; }
 	public Set<String> getUnlockedGuards() { return Set.copyOf(unlockedGuards); }
+	public Set<String> getUnlockedMinigames() { return Set.copyOf(unlockedMinigames); }
+	public boolean isMinigameUnlocked(String id) { return unlockedMinigames.contains(id); }
+	public boolean unlockMinigame(String id) { boolean changed = unlockedMinigames.add(id); if (changed) setDirty(); return changed; }
 	public Set<String> getSeenAnimatronics() { return Set.copyOf(seenAnimatronics); }
 	public Set<String> getActiveAnimatronics() { return Set.copyOf(activeAnimatronics); }
 	public List<String> getCurrentCandidates() { return List.copyOf(currentCandidates); }
@@ -336,6 +340,7 @@ public final class StoryModeData extends SavedData {
 		tag.putBoolean("dryShrubJarPurchased", dryShrubJarPurchased);
 		tag.putInt("purchasesThisVisit", purchasesThisVisit);
 		writeStrings(tag, "unlockedGuards", unlockedGuards);
+		writeStrings(tag, "unlockedMinigames", unlockedMinigames);
 		writeStrings(tag, "seenAnimatronics", seenAnimatronics);
 		writeStrings(tag, "activeAnimatronics", activeAnimatronics);
 		writeStrings(tag, "currentCandidates", currentCandidates);
@@ -387,6 +392,7 @@ public final class StoryModeData extends SavedData {
 		data.dryShrubJarPurchased = tag.getBoolean("dryShrubJarPurchased");
 		data.purchasesThisVisit = Math.max(0, tag.getInt("purchasesThisVisit"));
 		readStrings(tag, "unlockedGuards", data.unlockedGuards);
+		readStrings(tag, "unlockedMinigames", data.unlockedMinigames);
 		readStrings(tag, "seenAnimatronics", data.seenAnimatronics);
 		readStrings(tag, "activeAnimatronics", data.activeAnimatronics);
 		readStrings(tag, "currentCandidates", data.currentCandidates);
