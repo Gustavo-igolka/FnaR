@@ -17,6 +17,8 @@ import com.gustavo.fnaf.net.VannyMaskPayload;
 import com.gustavo.fnaf.net.FlappyPointPayload;
 import com.gustavo.fnaf.net.MinigameEventPayload;
 import com.gustavo.fnaf.net.MinigameUnlockPayload;
+import com.gustavo.fnaf.net.SudokuBoardPayload;
+import com.gustavo.fnaf.net.SudokuSubmitPayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -41,6 +43,8 @@ public class FnaR implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(VentMapPayload.TYPE, VentMapPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(VannyMaskPayload.TYPE, VannyMaskPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(MinigameUnlockPayload.TYPE, MinigameUnlockPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(SudokuBoardPayload.TYPE, SudokuBoardPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(SudokuSubmitPayload.TYPE, SudokuSubmitPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
 				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
 		ServerPlayNetworking.registerGlobalReceiver(VentLurePlacePayload.TYPE,
@@ -49,6 +53,8 @@ public class FnaR implements ModInitializer {
 				(payload, ctx) -> NightManager.rewardFlappyPoint(ctx.player()));
 		ServerPlayNetworking.registerGlobalReceiver(MinigameEventPayload.TYPE,
 				(payload, ctx) -> NightManager.handleMinigameEvent(ctx.player(), payload.game(), payload.event()));
+		ServerPlayNetworking.registerGlobalReceiver(SudokuSubmitPayload.TYPE,
+				(payload, ctx) -> NightManager.handleSudokuSubmission(ctx.player(), payload.board()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> NightManager.onDisconnect(handler.player));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> FnafCommands.register(dispatcher));
 		ServerTickEvents.END_SERVER_TICK.register(NightManager::tick);
