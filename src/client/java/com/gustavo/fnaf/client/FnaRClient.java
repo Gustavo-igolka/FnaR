@@ -9,6 +9,7 @@ import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
 import com.gustavo.fnaf.net.VentLurePlacePayload;
+import com.gustavo.fnaf.net.VannyMaskPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -31,6 +32,7 @@ public class FnaRClient implements ClientModInitializer {
 
 	private static boolean guard = false;
 	private static boolean mask = false;
+	private static boolean vannyMask = false;
 	private static boolean cameraView = false;
 	private static int cameraEntityId = -1;
 	private static final int[] CAMERA_KEYS = { GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT };
@@ -57,6 +59,7 @@ public class FnaRClient implements ClientModInitializer {
 			ctx.client().execute(() -> {
 				if (guard) reserveTabletKeys();
 				else {
+					vannyMask = false;
 					setTabletOpen(false);
 					tabletPage = 0;
 					restoreTabletKeys();
@@ -68,6 +71,10 @@ public class FnaRClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(MaskStatePayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
 			mask = payload.on();
 			if (mask && tabletOpen) setTabletOpen(false);
+		}));
+
+		ClientPlayNetworking.registerGlobalReceiver(VannyMaskPayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
+			vannyMask = payload.active();
 		}));
 
 		ClientPlayNetworking.registerGlobalReceiver(VentMapPayload.TYPE, (payload, ctx) -> {
@@ -120,7 +127,7 @@ public class FnaRClient implements ClientModInitializer {
 
 	/** Накладка маски: тёмные края и узкая смотровая щель по центру. */
 	private static void renderMask(GuiGraphics gui) {
-		if (!guard || !mask) return;
+		if (!guard || (!mask && !vannyMask)) return;
 		int w = gui.guiWidth();
 		int h = gui.guiHeight();
 		int shade = 0xD9000000;
