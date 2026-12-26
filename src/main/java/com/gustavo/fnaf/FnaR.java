@@ -13,6 +13,7 @@ import com.gustavo.fnaf.net.MaskStatePayload;
 import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
 import com.gustavo.fnaf.net.VentLurePlacePayload;
+import com.gustavo.fnaf.net.VannyMaskPayload;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -33,6 +34,7 @@ public class FnaR implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(MaskStatePayload.TYPE, MaskStatePayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(CameraViewPayload.TYPE, CameraViewPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(VentMapPayload.TYPE, VentMapPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(VannyMaskPayload.TYPE, VannyMaskPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
 				(payload, ctx) -> NightManager.handleAction(ctx.player(), payload.action()));
 		ServerPlayNetworking.registerGlobalReceiver(VentLurePlacePayload.TYPE,
