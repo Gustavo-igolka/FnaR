@@ -163,6 +163,9 @@ public final class NightManager {
 
 	public static void reset() {
 		clearFlashlightLights();
+		if (guard != null) ServerPlayNetworking.send(guard, new VannyMaskPayload(false));
+		laserDoorsTicks = 0;
+		vannyMaskTicks = 0;
 		running = false;
 		guard = null;
 		entities.clear();
