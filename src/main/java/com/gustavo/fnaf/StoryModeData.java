@@ -339,12 +339,13 @@ public final class StoryModeData extends SavedData {
 		data.stageId = tag.getString("stageId");
 		data.round = Math.max(0, Math.min(10, tag.getInt("round")));
 		data.globalCoins = Math.max(0.0, tag.contains("globalCoins", Tag.TAG_DOUBLE) ? tag.getDouble("globalCoins") : tag.getInt("globalCoins"));
-		data.localCoins = Math.max(0, tag.getInt("localCoins"));
+		
 		data.lives = Math.max(0, Math.min(data.partyMode ? 1 : 3, tag.getInt("lives")));
 		data.selectedShop = tag.getString("selectedShop");
 		data.shopRerolls = Math.max(0, tag.getInt("shopRerolls"));
 		readStrings(tag, "shopOffers", data.shopOffers);
 		readStrings(tag, "ownedStoryUpgrades", data.ownedStoryUpgrades);
+		data.setLocalCoins(tag.getInt("localCoins"));
 		readStrings(tag, "storyItems", data.storyItems);
 		readStrings(tag, "localItemInventory", data.localItemInventory);
 		readStrings(tag, "localItemPurchaseHistory", data.localItemPurchaseHistory);
