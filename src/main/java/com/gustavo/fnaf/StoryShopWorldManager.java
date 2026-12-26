@@ -47,7 +47,7 @@ public final class StoryShopWorldManager {
 	private static String pos(BlockPos pos) { return pos == null ? "не задана" : pos.getX()+", "+pos.getY()+", "+pos.getZ(); }
 
 	public static void teleport(ServerPlayer player, BlockPos pos) {
-		player.teleportTo(player.serverLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
+		player.teleportTo(player.getServer().overworld(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
 				Set.of(), player.getYRot(), player.getXRot());
 	}
 
