@@ -568,7 +568,7 @@ public class FnaRClient implements ClientModInitializer {
 
 	private static void clickCupcake() {
 		if ((unlockedMinigameMask & (1 << 4)) == 0 || cupcakeExploded) return;
-		if (cupcakeStarted && cupcakeTicks == cupcakeLastClientClickTick) return;
+		if (cupcakeStarted && cupcakeTicks - cupcakeLastClientClickTick < 2) return;
 		cupcakeStarted = true;
 		cupcakeLastClientClickTick = cupcakeTicks;
 		cupcakeClicks++;
