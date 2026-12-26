@@ -3,6 +3,8 @@ package com.gustavo.fnaf.client;
 import org.lwjgl.glfw.GLFW;
 
 import com.gustavo.fnaf.ModRegistry;
+import com.gustavo.fnaf.Animatronic;
+import com.gustavo.fnaf.AnimatronicEntity;
 import com.gustavo.fnaf.net.ActionPayload;
 import com.gustavo.fnaf.net.GuardStatePayload;
 import com.gustavo.fnaf.net.MaskStatePayload;
@@ -28,6 +30,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 
 public class FnaRClient implements ClientModInitializer {
@@ -87,6 +90,8 @@ public class FnaRClient implements ClientModInitializer {
 	private static InputConstants.Key originalInventoryKey;
 	private static InputConstants.Key originalDropKey;
 	private static String shopView = "closed", shopVendor = "", shopItems = "", shopDialogue = "", shopMessage = "", shopBalance = "";
+	private static String shopPreviewVendor = "";
+	private static AnimatronicEntity shopPreviewEntity;
 	private static int shopScroll = 0;
 
 	@Override
@@ -124,6 +129,10 @@ public class FnaRClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(StoryShopStatePayload.TYPE, (payload, ctx) -> ctx.client().execute(() -> {
 			shopView = payload.view();
+			if (!shopPreviewVendor.equals(payload.vendor())) {
+				shopPreviewVendor = payload.vendor();
+				shopPreviewEntity = null;
+			}
 			shopVendor = payload.vendor();
 			shopItems = payload.items();
 			shopDialogue = payload.dialogue();
@@ -1007,12 +1016,8 @@ public class FnaRClient implements ClientModInitializer {
 			} else {
 				String vendorName = shopVendor.replace('_', ' ').toUpperCase(java.util.Locale.ROOT);
 				gui.drawCenteredString(font, vendorName, rightX + rightW / 2, leftY + 10, 0xFFFFD79A);
-				// Temporary portrait panel: the dedicated 3D seller models are a separate asset task.
-				int portraitX = rightX + rightW / 2 - 19;
-				gui.fill(portraitX + 10, leftY + 34, portraitX + 28, leftY + 52, 0xFFB88B54);
-				gui.fill(portraitX + 4, leftY + 54, portraitX + 34, leftY + 105, 0xFF354D5B);
-				gui.fill(portraitX, leftY + 64, portraitX + 4, leftY + 94, 0xFF354D5B);
-				gui.fill(portraitX + 34, leftY + 64, portraitX + 38, leftY + 94, 0xFF354D5B);
+				renderVendorPreview(gui, mouseX, mouseY, rightX, rightW, leftY, panelH);
+				gui.drawCenteredString(font, "ПРОДАВЕЦ", rightX + rightW / 2, leftY + panelH - 16, 0xFFB8D7E5);
 			}
 			if ("menu".equals(shopView)) {
 				drawShopButton(gui, leftX + 10, leftY + 52, leftW - 20, "МАГАЗИН", mouseX, mouseY);
@@ -1049,6 +1054,34 @@ public class FnaRClient implements ClientModInitializer {
 				}
 			}
 			if (!shopMessage.isEmpty()) gui.drawCenteredString(font, font.plainSubstrByWidth(shopMessage, width - 24), width / 2, height - 18, 0xFFFFD18A);
+		}
+
+		private void renderVendorPreview(GuiGraphics gui, int mouseX, int mouseY,
+				int rightX, int rightW, int topY, int panelH) {
+			Minecraft minecraft = Minecraft.getInstance();
+			if (minecraft.level == null || shopVendor.isEmpty()) return;
+			Animatronic kind = switch (shopVendor) {
+				case "rockstar_bonnie", "spring_bonnie", "glitchtrap" -> Animatronic.BONNIE;
+				case "rockstar_chica", "el_chip" -> Animatronic.CHICA;
+				case "rockstar_foxy" -> Animatronic.FOXY;
+				case "fazent", "candy_cadet" -> Animatronic.ENDO_01;
+				default -> Animatronic.FREDDY;
+			};
+			if (shopPreviewEntity == null || shopPreviewEntity.level() != minecraft.level) {
+				shopPreviewEntity = ModRegistry.ENTITIES.get(kind).create(minecraft.level);
+				if (shopPreviewEntity == null) return;
+				shopPreviewEntity.setNoAi(true);
+				shopPreviewEntity.setInvulnerable(true);
+				shopPreviewEntity.setSilent(true);
+				shopPreviewEntity.setYRot(180.0F);
+				shopPreviewEntity.setYBodyRot(180.0F);
+			}
+			int centerX = rightX + rightW / 2;
+			int top = topY + 25;
+			int bottom = topY + panelH - 25;
+			InventoryScreen.renderEntityInInventoryFollowsMouse(gui,
+					centerX - 42, top, centerX + 42, bottom,
+					48, (float) mouseY, (float) mouseX, shopPreviewEntity);
 		}
 
 		private int shopHoveredRow(double mx, double my, int x, int y, int w, int count) {
