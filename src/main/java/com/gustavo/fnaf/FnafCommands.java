@@ -35,6 +35,16 @@ public final class FnafCommands {
 								.then(Commands.argument("guard", StringArgumentType.word())
 										.then(Commands.argument("difficulty", StringArgumentType.word())
 											.executes(c -> storyBegin(c.getSource(), StringArgumentType.getString(c, "guard"), StringArgumentType.getString(c, "difficulty"))))))
+						.then(Commands.literal("locations")
+								.then(Commands.literal("hub").executes(c -> storySetHub(c.getSource())))
+								.then(Commands.literal("door").then(Commands.argument("slot", IntegerArgumentType.integer(1, 3))
+										.executes(c -> storySetDoor(c.getSource(), IntegerArgumentType.getInteger(c, "slot")))))
+								.then(Commands.literal("room").then(Commands.argument("vendor", StringArgumentType.word())
+										.then(Commands.argument("point", StringArgumentType.word())
+												.executes(c -> storySetVendorPoint(c.getSource(),
+														StringArgumentType.getString(c, "vendor"),
+														StringArgumentType.getString(c, "point"))))))
+								.then(Commands.literal("info").executes(c -> storyLocationInfo(c.getSource()))))
 						.then(Commands.literal("status").executes(c -> storyStatus(c.getSource())))
 						.then(Commands.literal("shops").executes(c -> storyShops(c.getSource())))
 						.then(Commands.literal("shop-ui").executes(c -> storyShopUi(c.getSource())))
@@ -135,6 +145,37 @@ public final class FnafCommands {
 	}
 
 
+	private static int storySetHub(CommandSourceStack src) throws CommandSyntaxException {
+		ServerPlayer player = src.getPlayerOrException();
+		StoryShopWorldManager.setHub(player);
+		src.sendSuccess(() -> Component.literal("Хаб Story Mode установлен на текущей позиции."), true);
+		return 1;
+	}
+
+	private static int storySetDoor(CommandSourceStack src, int slot) throws CommandSyntaxException {
+		ServerPlayer player = src.getPlayerOrException();
+		StoryShopWorldManager.setDoor(player, slot);
+		src.sendSuccess(() -> Component.literal("Дверь Story Mode №" + slot + " привязана к блоку под игроком."), true);
+		return 1;
+	}
+
+	private static int storySetVendorPoint(CommandSourceStack src, String vendor, String point) throws CommandSyntaxException {
+		if (!List.of("rockstar_freddy", "rockstar_bonnie", "rockstar_chica", "rockstar_foxy",
+				"spring_bonnie", "fredbear", "nightmare", "fazent", "glitchtrap", "candy_cadet", "el_chip").contains(vendor))
+			throw new IllegalArgumentException("Неизвестный продавец: " + vendor);
+		if (!point.equals("entry") && !point.equals("exit"))
+			throw new IllegalArgumentException("Точка должна быть entry или exit.");
+		ServerPlayer player = src.getPlayerOrException();
+		StoryShopWorldManager.setVendorPoint(player, vendor, point.equals("entry"));
+		src.sendSuccess(() -> Component.literal("Точка " + point + " комнаты " + vendor + " сохранена."), true);
+		return 1;
+	}
+
+	private static int storyLocationInfo(CommandSourceStack src) throws CommandSyntaxException {
+		src.sendSuccess(() -> Component.literal(StoryShopWorldManager.info(src.getPlayerOrException())), false);
+		return 1;
+	}
+
 	private static int storyShopUi(CommandSourceStack src) throws CommandSyntaxException {
 		try {
 			StoryShopUiManager.open(src.getPlayerOrException());
@@ -145,11 +186,15 @@ public final class FnafCommands {
 		}
 	}
 
-	private static int storyShops(CommandSourceStack src) {
+	private static int storyShops(CommandSourceStack src) throws CommandSyntaxException {
 		try {
+			ServerPlayer player = src.getPlayerOrException();
+			if (FnafData.get(src.getServer()).storyShopHub == null)
+				throw new IllegalStateException("Сначала настрой хаб: /fnaf story locations hub.");
 			List<String> offers = StoryShopManager.generateOffers(src.getServer());
-			src.sendSuccess(() -> Component.literal("Продавцы на выбор: " + String.join(", ", offers)
-					+ ". Выбери одного: /fnaf story shop <vendor>."), false);
+			StoryShopWorldManager.sendToHub(player);
+			src.sendSuccess(() -> Component.literal("Три двери открыты для продавцов: " + String.join(", ", offers)
+					+ ". ПКМ по одной из настроенных дверей, чтобы войти."), false);
 			return 1;
 		} catch (IllegalStateException ex) {
 			src.sendFailure(Component.literal(ex.getMessage()));
