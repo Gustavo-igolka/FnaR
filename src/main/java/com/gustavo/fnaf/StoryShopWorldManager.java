@@ -5,6 +5,7 @@ import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -13,12 +14,14 @@ public final class StoryShopWorldManager {
 	private StoryShopWorldManager() {}
 
 	public static void setHub(ServerPlayer player) {
+		requireOverworld(player);
 		FnafData data = FnafData.get(player.getServer());
 		data.storyShopHub = player.blockPosition();
 		data.setDirty();
 	}
 
 	public static void setDoor(ServerPlayer player, int slot) {
+		requireOverworld(player);
 		HitResult target = player.pick(8.0D, 0.0F, false);
 		if (!(target instanceof BlockHitResult blockHit) || target.getType() != HitResult.Type.BLOCK)
 			throw new IllegalStateException("Посмотри прямо на блок двери с расстояния до 8 блоков.");
@@ -33,6 +36,7 @@ public final class StoryShopWorldManager {
 	}
 
 	public static void setVendorPoint(ServerPlayer player, String vendor, boolean entry) {
+		requireOverworld(player);
 		FnafData data = FnafData.get(player.getServer());
 		(entry ? data.storyShopEntries : data.storyShopExits).put(vendor, player.blockPosition());
 		data.setDirty();
@@ -56,6 +60,11 @@ public final class StoryShopWorldManager {
 
 	private static String pos(BlockPos pos) { return pos == null ? "не задана" : pos.getX()+", "+pos.getY()+", "+pos.getZ(); }
 
+	private static void requireOverworld(ServerPlayer player) {
+		if (player.level().dimension() != Level.OVERWORLD)
+			throw new IllegalStateException("Точки хаба и комнат Story Mode нужно настраивать в обычном мире.");
+	}
+
 	public static void teleport(ServerPlayer player, BlockPos pos) {
 		player.teleportTo(player.getServer().overworld(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
 				Set.of(), player.getYRot(), player.getXRot());
@@ -77,6 +86,7 @@ public final class StoryShopWorldManager {
 
 	/** Called by Fabric's block-use callback; only the three configured blocks are interactive. */
 	public static boolean useDoor(ServerPlayer player, BlockPos clicked) {
+		if (player.level().dimension() != Level.OVERWORLD) return false;
 		StoryModeData story = StoryModeData.get(player.getServer());
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.SHOP
 				|| !story.getSelectedShop().isEmpty() || story.getShopOffers().size() != 3) return false;
