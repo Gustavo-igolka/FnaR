@@ -87,6 +87,7 @@ public final class NightManager {
 	private static int snakeScore = 0;
 	private static int lastSnakeEventTick = -1000;
 	private static int cupcakeClicks = 0;
+	private static int cupcakeActiveTicks = 0;
 	private static int cupcakeLastClickTick = -1000;
 	private static int cupcakeLastAcceptedClickTick = -1000;
 	private static boolean cupcakeDestroyed = false;
@@ -153,10 +154,10 @@ public final class NightManager {
 			if (event != 1 || !story.isMinigameUnlocked("cupcake") || cupcakeDestroyed) return;
 			if (nightTicks - cupcakeLastAcceptedClickTick < 2) return;
 			if (cupcakeLastClickTick >= 0) {
-				int idleTicks = nightTicks - cupcakeLastClickTick;
+				int idleTicks = cupcakeActiveTicks - cupcakeLastClickTick;
 				if (idleTicks > 60) cupcakeClicks = Math.max(0, cupcakeClicks - (idleTicks - 60) / 20);
 			}
-			cupcakeLastClickTick = nightTicks;
+			cupcakeLastClickTick = cupcakeActiveTicks;
 			cupcakeLastAcceptedClickTick = nightTicks;
 			cupcakeClicks++;
 			if (cupcakeClicks % 3 == 0) {
@@ -354,6 +355,7 @@ public final class NightManager {
 		lastFlappyRewardTick = -1000;
 		activeMinigame = 0;
 		cupcakeClicks = 0;
+		cupcakeActiveTicks = 0;
 		cupcakeLastClickTick = -1000;
 		cupcakeLastAcceptedClickTick = -1000;
 		cupcakeDestroyed = false;
@@ -363,6 +365,7 @@ public final class NightManager {
 		snakeScore = 0;
 		lastSnakeEventTick = -1000;
 		cupcakeClicks = 0;
+		cupcakeActiveTicks = 0;
 		cupcakeLastClickTick = -1000;
 		cupcakeLastAcceptedClickTick = -1000;
 		cupcakeDestroyed = false;
@@ -1064,6 +1067,7 @@ public final class NightManager {
 			}
 			nightTicks++;
 
+			if (tabletOpen && tabletPage == 2) cupcakeActiveTicks++;
 			if (storyRoster != null) StoryModeData.get(server).tickLocalItems();
 			if (vannyMaskTicks > 0 && --vannyMaskTicks == 0) {
 				ServerPlayNetworking.send(guard, new VannyMaskPayload(false));
