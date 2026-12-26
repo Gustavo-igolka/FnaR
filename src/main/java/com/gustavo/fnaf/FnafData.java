@@ -23,6 +23,8 @@ public class FnafData extends SavedData {
 	/** Физические точки появления аниматроников из левого и правого выхода вентиляции. */
 	public BlockPos leftVentExit;
 	public BlockPos rightVentExit;
+	/** Отдельно настраиваемая точка игрового автомата для встречи Toy Freddy. */
+	public BlockPos toyFreddyArcade;
 
 	/** Сохранённая точка наблюдения: координаты и направление взгляда. */
 	public record CameraPoint(double x, double y, double z, float yaw, float pitch) {}
@@ -81,6 +83,7 @@ public class FnafData extends SavedData {
 		if (windowSpawn != null) tag.putLong("windowSpawn", windowSpawn.asLong());
 		if (leftVentExit != null) tag.putLong("leftVentExit", leftVentExit.asLong());
 		if (rightVentExit != null) tag.putLong("rightVentExit", rightVentExit.asLong());
+		if (toyFreddyArcade != null) tag.putLong("toyFreddyArcade", toyFreddyArcade.asLong());
 		return tag;
 	}
 
@@ -104,6 +107,7 @@ public class FnafData extends SavedData {
 		if (tag.contains("windowSpawn")) data.windowSpawn = BlockPos.of(tag.getLong("windowSpawn"));
 		if (tag.contains("leftVentExit")) data.leftVentExit = BlockPos.of(tag.getLong("leftVentExit"));
 		if (tag.contains("rightVentExit")) data.rightVentExit = BlockPos.of(tag.getLong("rightVentExit"));
+		if (tag.contains("toyFreddyArcade")) data.toyFreddyArcade = BlockPos.of(tag.getLong("toyFreddyArcade"));
 		return data;
 	}
 }
