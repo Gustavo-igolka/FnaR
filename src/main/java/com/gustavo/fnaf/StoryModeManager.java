@@ -70,6 +70,11 @@ public final class StoryModeManager {
 			throw new IllegalStateException("A night is already running.");
 		}
 
+		FnafData worldData = FnafData.get(player.getServer());
+		if (worldData.toyFreddyAi > 0 && worldData.toyFreddyArcade == null) {
+			throw new IllegalStateException("Сначала настрой точку игрового автомата Toy Freddy: /fnaf toy-freddy set.");
+		}
+
 		// Rockstar Freddy's Investment line pays once at the beginning of each round.
 		if (data.ownsStoryUpgrade("investment_cupcake")) {
 			data.addStoryItem("golden_cupcake");
