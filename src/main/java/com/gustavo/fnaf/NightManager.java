@@ -6,6 +6,8 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
+import java.util.Random;
 import java.util.UUID;
 
 import com.gustavo.fnaf.net.GuardStatePayload;
@@ -14,6 +16,7 @@ import com.gustavo.fnaf.net.CameraViewPayload;
 import com.gustavo.fnaf.net.VentMapPayload;
 import com.gustavo.fnaf.net.VannyMaskPayload;
 import com.gustavo.fnaf.net.MinigameUnlockPayload;
+import com.gustavo.fnaf.net.SudokuBoardPayload;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -81,6 +84,10 @@ public final class NightManager {
 	private static int activeMinigame = 0;
 	private static int minesweeperStartTick = -1000;
 	private static boolean minesweeperRewarded = false;
+	private static String sudokuPuzzle = "";
+	private static String sudokuSolution = "";
+	private static int sudokuStartTick = -1000;
+	private static boolean sudokuRewarded = false;
 	private static int pizzaScore = 0;
 	private static int pizzaCoinProgress = 0;
 	private static int lastPizzaEventTick = -1000;
@@ -127,6 +134,112 @@ public final class NightManager {
 		player.displayClientMessage(Component.literal("§a+1 ЛМ §7(Прыжки с шариком)"), true);
 	}
 
+
+	/** Generates a randomized, uniquely solvable Sudoku and sends only its clues to the client. */
+	private static void generateSudoku(ServerPlayer player) {
+		int[] solved = new int[81];
+		List<Integer> digits = new ArrayList<>(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9));
+		List<Integer> bands = new ArrayList<>(List.of(0, 1, 2));
+		List<Integer> stacks = new ArrayList<>(List.of(0, 1, 2));
+		Collections.shuffle(digits);
+		Collections.shuffle(bands);
+		Collections.shuffle(stacks);
+		List<Integer> rows = new ArrayList<>(), columns = new ArrayList<>();
+		for (int band : bands) {
+			List<Integer> within = new ArrayList<>(List.of(0, 1, 2));
+			Collections.shuffle(within);
+			for (int row : within) rows.add(band * 3 + row);
+		}
+		for (int stack : stacks) {
+			List<Integer> within = new ArrayList<>(List.of(0, 1, 2));
+			Collections.shuffle(within);
+			for (int col : within) columns.add(stack * 3 + col);
+		}
+		boolean transpose = new Random().nextBoolean();
+		for (int r = 0; r < 9; r++) for (int c = 0; c < 9; c++) {
+			int sourceRow = transpose ? rows.get(c) : rows.get(r);
+			int sourceCol = transpose ? columns.get(r) : columns.get(c);
+			int value = (sourceRow * 3 + sourceRow / 3 + sourceCol) % 9;
+			solved[r * 9 + c] = digits.get(value);
+		}
+		int[] puzzle = solved.clone();
+		List<Integer> cells = new ArrayList<>();
+		for (int i = 0; i < 81; i++) cells.add(i);
+		Collections.shuffle(cells);
+		int removed = 0;
+		for (int cell : cells) {
+			int previous = puzzle[cell];
+			puzzle[cell] = 0;
+			if (countSudokuSolutions(puzzle.clone(), 2) == 1) {
+				removed++;
+				if (removed >= 40) break;
+			} else puzzle[cell] = previous;
+		}
+		StringBuilder puzzleText = new StringBuilder(81);
+		StringBuilder solutionText = new StringBuilder(81);
+		for (int i = 0; i < 81; i++) {
+			puzzleText.append((char)('0' + puzzle[i]));
+			solutionText.append((char)('0' + solved[i]));
+		}
+		sudokuPuzzle = puzzleText.toString();
+		sudokuSolution = solutionText.toString();
+		sudokuStartTick = nightTicks;
+		sudokuRewarded = false;
+		ServerPlayNetworking.send(player, new SudokuBoardPayload(sudokuPuzzle));
+	}
+
+	private static int countSudokuSolutions(int[] board, int limit) {
+		int bestCell = -1;
+		int bestCount = 10;
+		for (int cell = 0; cell < 81; cell++) {
+			if (board[cell] != 0) continue;
+			int count = 0;
+			for (int value = 1; value <= 9; value++) if (isSudokuValueAllowed(board, cell, value)) count++;
+			if (count == 0) return 0;
+			if (count < bestCount) { bestCount = count; bestCell = cell; }
+			if (bestCount == 1) break;
+		}
+		if (bestCell < 0) return 1;
+		int solutions = 0;
+		for (int value = 1; value <= 9; value++) {
+			if (!isSudokuValueAllowed(board, bestCell, value)) continue;
+			board[bestCell] = value;
+			solutions += countSudokuSolutions(board, limit - solutions);
+			board[bestCell] = 0;
+			if (solutions >= limit) return solutions;
+		}
+		return solutions;
+	}
+
+	private static boolean isSudokuValueAllowed(int[] board, int cell, int value) {
+		int row = cell / 9, col = cell % 9;
+		for (int i = 0; i < 9; i++) {
+			if (board[row * 9 + i] == value || board[i * 9 + col] == value) return false;
+		}
+		int boxRow = row / 3 * 3, boxCol = col / 3 * 3;
+		for (int r = boxRow; r < boxRow + 3; r++) for (int c = boxCol; c < boxCol + 3; c++) {
+			if (board[r * 9 + c] == value) return false;
+		}
+		return true;
+	}
+
+	/** Verifies the submitted full grid against the server-generated solution. */
+	public static void handleSudokuSubmission(ServerPlayer player, String board) {
+		if (!running || storyRoster == null || guard == null || level == null || !tabletOpen || tabletPage != 2
+				|| activeMinigame != 5 || !guard.getUUID().equals(player.getUUID())) return;
+		StoryModeData story = StoryModeData.get(level.getServer());
+		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT
+				|| !story.isMinigameUnlocked("sudoku") || sudokuRewarded
+				|| nightTicks - sudokuStartTick < 20) return;
+		if (board == null || board.length() != 81 || !board.equals(sudokuSolution)) {
+			player.displayClientMessage(Component.literal("§cСудоку решено неверно. Проверь заполненные клетки."), true);
+			return;
+		}
+		sudokuRewarded = true;
+		story.addLocalCoins(20);
+		player.displayClientMessage(Component.literal("§a+20 ЛМ §7(Судоку — правильное решение)"), true);
+	}
+
 	/** Handles minigame events on the server; clients report events, never currency amounts. */
 	public static void handleMinigameEvent(ServerPlayer player, int game, int event) {
 		if (!running || storyRoster == null || guard == null || level == null || !tabletOpen || tabletPage != 2
@@ -135,7 +248,7 @@ public final class NightManager {
 		if (!story.isRunActive() || story.getStage() != StoryModeData.Stage.NIGHT) return;
 
 		if (event == 3) {
-			if (game < 0 || game > 4) return;
+			if (game < 0 || game > 5) return;
 			activeMinigame = game;
 			pizzaScore = 0; pizzaCoinProgress = 0; snakeScore = 0;
 			lastPizzaEventTick = nightTicks; lastSnakeEventTick = nightTicks;
@@ -146,10 +259,16 @@ public final class NightManager {
 				if (story.isMinigameUnlocked(minigameIds[i])) unlockedMask |= 1 << i;
 			}
 			if (cupcakeDestroyed) unlockedMask |= 1 << 8;
+			if (story.isMinigameUnlocked("sudoku")) unlockedMask |= 1 << 5;
 			ServerPlayNetworking.send(player, new MinigameUnlockPayload(unlockedMask));
+			if (game == 5 && story.isMinigameUnlocked("sudoku")) generateSudoku(player);
 			return;
 		}
 		if (game != activeMinigame) return;
+		if (game == 5) {
+			if (event == 0 && story.isMinigameUnlocked("sudoku")) generateSudoku(player);
+			return;
+		}
 		if (game == 4) {
 			if (event != 1 || !story.isMinigameUnlocked("cupcake") || cupcakeDestroyed) return;
 			if (nightTicks - cupcakeLastAcceptedClickTick < 2) return;
